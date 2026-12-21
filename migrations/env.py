@@ -1,5 +1,6 @@
 from alembic import context
 from app.database import Base, engine
+from app import catalog  # Register catalog tables in Base.metadata.
 
 with engine.connect() as connection:
     context.configure(connection=connection, target_metadata=Base.metadata)

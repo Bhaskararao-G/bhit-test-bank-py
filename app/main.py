@@ -13,9 +13,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as HTTPError
 
+from app.catalog_api import admin_router, public_router
 from app.config import settings
 from app.database import User, get_db, utcnow
-from app.schemas import Login, Profile, Refresh, Register, normalize_phone
+from app.schemas import Login, Profile, Refresh, Register, normalize_phone, success
 from app.security import consume_refresh, hasher, issue_tokens, token_user, verify_password
 
 app = FastAPI(title="BHIT Test Bank")
@@ -24,11 +25,8 @@ limiter = storage_from_string(settings.rate_limit_storage)
 strategy = FixedWindowRateLimiter(limiter)
 limits = {router.prefix + "/" + name: RateLimitItemPerMinute(count)
           for name, count in (("register", 5), ("login", 10), ("refresh", 30), ("logout", 30))}
+limits["/api/v1/admin/auth/login"] = RateLimitItemPerMinute(10)
 DB = Annotated[Session, Depends(get_db)]
-
-
-def success(message, data=None):
-    return {"success": True, "message": message, "data": data}
 
 
 def error(status, message, headers=None):
@@ -78,13 +76,22 @@ def register(body: Register, db: DB):
 
 @router.post("/login")
 def login(body: Login, db: DB):
+    return authenticate(body, db, "student")
+
+
+@app.post("/api/v1/admin/auth/login", tags=["Admin authentication"])
+def admin_login(body: Login, db: DB):
+    return authenticate(body, db, "admin")
+
+
+def authenticate(body, db, role):
     identifier = body.identifier.strip()
     try:
         match = User.email == identifier.lower() if "@" in identifier else User.mobile == normalize_phone(identifier)
         user = db.scalar(select(User).where(match))
     except ValueError:
         user = None
-    if not verify_password(user, body.password.get_secret_value()) or not user or not user.is_active or user.role != "student":
+    if not verify_password(user, body.password.get_secret_value()) or not user or not user.is_active or user.role != role:
         raise HTTPException(401, "Invalid login credentials")
     user.last_login_at = utcnow()
     return success("Login successful", issue_tokens(db, user))
@@ -99,7 +106,7 @@ def refresh(body: Refresh, db: DB):
 @router.get("/me")
 def me(db: DB, credentials: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]):
     user = token_user(db, credentials.credentials, "access")
-    return success("Student profile", Profile.model_validate(user))
+    return success(f"{user.role.title()} profile", Profile.model_validate(user))
 
 
 @router.post("/logout")
@@ -115,3 +122,5 @@ def health():
 
 
 app.include_router(router)
+app.include_router(admin_router)
+app.include_router(public_router)

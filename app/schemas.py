@@ -6,6 +6,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_va
 from app.config import settings
 
 
+def success(message, data=None):
+    return {"success": True, "message": message, "data": data}
+
+
 def normalize_phone(value: str) -> str:
     try:
         if re.fullmatch(r"\+?[0-9 ()-]{7,30}", value):

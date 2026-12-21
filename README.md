@@ -1,4 +1,4 @@
-# BHIT student authentication
+# BHIT authentication and exam catalog
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
@@ -58,6 +58,51 @@ Open [Swagger UI](http://127.0.0.1:8000/docs) or import [the Postman collection]
 Passwords must contain 12–128 characters. National numbers use PHONE_REGION (IN by default). International numbers can include a leading + and country code. Responses include success, message and data. Registration returns 201, duplicates 409, invalid input 422, failed authentication 401 and throttled requests 429.
 
 Access tokens expire after 30 minutes. Each refresh token expires after seven days or on use. Logout revokes that refresh token. An issued access token remains valid until expiry unless the account is disabled or loses the student role.
+
+## Admin setup and master data
+
+Check DATABASE_URL before running these commands. The admin command prompts for a unique phone number, name, optional email and a password with confirmation. It never promotes an existing student. There are no default credentials or public admin signup routes.
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m app.manage seed
+.\.venv\Scripts\python.exe -m app.manage create-admin
+```
+
+Seeding is optional. It inserts an illustrative English and Telugu catalog with sample banking mappings, not a complete official syllabus. Repeating the command skips known codes and mappings, including inactive and deleted records. Changing a seed code makes the old code eligible for insertion again. Seeded rows have null creator IDs.
+
+Sign in at `POST /api/v1/admin/auth/login` with the same identifier and password fields as student login. Use the access token in Swagger's **Authorize** dialog. Both roles use the existing refresh, logout and profile endpoints. A change to the account role invalidates existing tokens.
+
+Run the [catalog Postman collection](catalog.postman_collection.json) in order using the collection runner against a disposable database. Set `admin_identifier` and `admin_password` privately in your environment. Requests pass IDs and tokens through local run variables. The last folder soft deletes the demo records.
+
+### Catalog endpoints
+
+For each resource below, use `/api/v1/admin/{resource}` to list (GET) or create (POST). Append `/{id}` for GET, PATCH or soft DELETE. PATCH `/{id}/status` with `{"is_active": false}` to deactivate. Public GET endpoints use `/api/v1/{resource}` and `/api/v1/{resource}/{id}` and return only active records without audit fields.
+
+| Resource | Additional required fields on creation | List filters |
+| --- | --- | --- |
+| exam-categories | slug | |
+| exams | slug, exam_category_id | category_id |
+| exam-stages | exam_id | exam_id |
+| subjects | | exam_id, stage_id |
+| topics | subject_id, optional parent_id | subject_id, parent_id, exam_id, stage_id |
+| exam-subjects | stage_id, subject_id | exam_id, stage_id, subject_id |
+| exam-topics | exam_subject_id, topic_id | exam_id, stage_id, subject_id, exam_subject_id, topic_id |
+| languages, difficulty-levels, question-types, tags | | |
+
+Named records require `code` and `name_en` and accept `name_te` and `description`. Codes are uppercased except language codes such as `en` and `te`. Stage codes are unique per exam and topic codes per subject. Other codes are unique within their respective resources. Listings accept `image_url` and exams accept `conducting_body`. Mappings take only their foreign keys and optional display order.
+
+Every list supports `q`, `page`, `page_size` (1–100), `sort_by` (display_order, id, created_at, plus code and name_en on named records) and `order` (asc or desc). Admins can filter by `is_active`. The response data contains items, total, page and page_size.
+
+### Syllabus workflow
+
+1. Create a category, exam and stage. Use a single stage for a one-stage exam. Fetch stages with `GET /api/v1/exams/{exam_id}/stages`.
+2. Create reusable subjects and topics. Subtopics use a parent_id within the same subject. Stage ownership and subject ownership are fixed after creation.
+3. POST `{"stage_id": 1, "subject_id": 2}` to `/api/v1/admin/exam-subjects`. Use the returned ID as exam_subject_id in the next request.
+4. POST `{"exam_subject_id": 3, "topic_id": 4}` to `/api/v1/admin/exam-topics`. Map each desired topic explicitly. Replace example IDs with actual IDs.
+5. Read the active syllabus with `GET /api/v1/subjects?stage_id=1` and `GET /api/v1/topics?stage_id=1&subject_id=2`.
+
+Deactivate active dependents before their parents. Soft delete all dependent records before deleting a parent. Conflicts return 409. Invalid links and cycles return 422. The API tracks creation and last modification by user and UTC time.
 
 ## Tests
 

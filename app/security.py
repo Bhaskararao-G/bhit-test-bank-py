@@ -34,7 +34,7 @@ def issue_tokens(db, user):
 
     def encode(kind, lifetime):
         return jwt.encode(
-            {"sub": str(user.id), "type": kind, "jti": uuid4().hex,
+            {"sub": str(user.id), "type": kind, "role": user.role, "jti": uuid4().hex,
              "iat": now, "exp": now + timedelta(seconds=lifetime)},
             settings.jwt_secret.get_secret_value(), algorithm="HS256",
         )
@@ -58,7 +58,11 @@ def token_user(db, token, kind):
     except (jwt.InvalidTokenError, ValueError, TypeError):
         raise HTTPException(401, "Invalid or expired token") from None
 
-    user = db.scalar(select(User).filter_by(id=user_id, is_active=True, role="student"))
+    # Previously issued tokens without a role are student-only.
+    role = claims.get("role", "student")
+    if role not in ("admin", "student"):
+        raise HTTPException(401, "Invalid or expired token")
+    user = db.scalar(select(User).filter_by(id=user_id, is_active=True, role=role))
     if not user:
         raise HTTPException(401, "Invalid or expired token")
     return user
