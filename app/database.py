@@ -10,7 +10,11 @@ def utcnow():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+connect_args = {}
+if settings.database_tls:
+    connect_args.update(ssl_verify_cert=True, ssl_verify_identity=True)
+
+engine = create_engine(settings.database_url, pool_pre_ping=True, connect_args=connect_args)
 
 
 def get_db():

@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy import create_engine
 
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL", "sqlite://")
+os.environ["DATABASE_TLS"] = os.getenv("TEST_DATABASE_TLS", "false")
 os.environ["JWT_SECRET"] = secrets.token_hex(32)
 os.environ["RATE_LIMIT_STORAGE"] = "memory://"
 
@@ -48,6 +49,12 @@ def client():
 
 def login(client, identifier="9876543210", pwd=password):
     return client.post("login", json=dict(identifier=identifier, password=pwd))
+
+
+def test_health(client):
+    response = client.get("http://testserver/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
 
 
 def test_session(client):

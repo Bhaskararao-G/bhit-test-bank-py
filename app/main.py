@@ -109,4 +109,9 @@ def logout(body: Refresh, db: DB):
     return success("Logged out successfully")
 
 
+@app.get("/health", include_in_schema=False)
+def health():
+    return {"status": "ok"}
+
+
 app.include_router(router)

@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     database_url: str
+    database_tls: bool = False
     jwt_secret: SecretStr = Field(min_length=32)
     phone_region: str = "IN"
     rate_limit_storage: str = "memory://"
