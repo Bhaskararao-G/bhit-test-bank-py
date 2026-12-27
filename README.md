@@ -1,6 +1,31 @@
-# BHIT authentication and exam catalog
+# BHIT authentication, exam catalog and partners
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
+
+## Partner onboarding
+
+Install the updated requirements and run `alembic upgrade head` in the virtual environment before serving the new routes. Migration `f3125b117dd8` adds seven tables. Review the API in `/docs`. Paths below start at `/api/v1`.
+
+| Caller | Workflow |
+| --- | --- |
+| New partner | POST /partner/auth/register then POST /partner/auth/login |
+| Partner | PATCH /partner/profile, PUT /partner/expertise, POST /partner/documents, GET /partner/onboarding-status |
+| Partner | POST /partner/submit-for-approval, GET /partner/dashboard and GET /partner/approval-history |
+| Admin | GET /admin/partners?status=pending_review, GET /admin/partners/{id}/documents, PATCH /admin/partner-documents/{id}/verify or /reject |
+| Admin | PATCH /admin/partners/{id}/approve, /reject, /suspend or /reactivate |
+| Public | GET /partners and GET /partners/{id} show approved, active partners |
+
+Only draft and rejected applications allow edits. A rejected document also rejects the application. Delete and replace rejected files before POST /partner/resubmit. Approval requires all submitted documents to be verified. Suspension removes directory visibility and leaves read-only access. Content authoring and sales are separate features.
+
+### Private files
+
+Local development uses the ignored `.partner-files/` directory. Keep it outside static file mounts. Render refuses local storage. For Render, set `PARTNER_STORAGE=s3`, `PARTNER_S3_BUCKET`, `AWS_DEFAULT_REGION` and AWS credentials through the service environment. Set `PARTNER_S3_ENDPOINT` for a custom HTTPS endpoint. Use a private bucket with GetObject, PutObject and DeleteObject access under `partners/`. Verify uploads and downloads using synthetic files before onboarding partners. With `PARTNER_STORAGE=disabled` or missing storage, file operations return 503 and new applications cannot complete submission.
+
+Individuals require identity_proof. Institutes, publishers and organizations also require business_registration. Override `PARTNER_REQUIRED_DOCUMENTS` with a JSON object mapping all four partner types to nonempty document type arrays. Upload one file per type as multipart fields `file` and `document_type`. Logos take only `file` at /partner/profile/logo. Maximum 5 MiB per file, JPEG/PNG up to 12 megapixels or PDF for verification documents. PDF checks only inspect the header and end marker. There is no malware scanner.
+
+### Try the workflow
+
+Import [the partner Postman collection](./partner.postman_collection.json) against an isolated, seeded database with a test admin. Set admin_identifier, admin_password, partner_email, partner_mobile and partner_password in a private Postman environment. Select a synthetic PNG or JPEG in the upload request. Run in order with unused registration details. This creates and reviews a real test account in the target database.
 
 ## Existing local setup
 

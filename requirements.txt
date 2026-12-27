@@ -11,3 +11,6 @@ limits>=4,<7
 phonenumbers>=9,<10
 pytest>=8,<10
 httpx>=0.28,<1
+python-multipart>=0.0.22,<1
+boto3>=1.35,<2
+Pillow>=12,<14

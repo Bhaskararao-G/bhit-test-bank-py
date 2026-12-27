@@ -14,11 +14,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as HTTPError
 
+from app import admin_partner_api, partner_api, partner_service
 from app.catalog_api import admin_router, public_router
 from app.config import settings
 from app.database import User, get_db, utcnow
 from app.schemas import Login, Profile, Refresh, Register, normalize_phone, success
 from app.security import consume_refresh, hasher, issue_tokens, token_user, verify_password
+from app.storage_service import MAX_BYTES
 
 app = FastAPI(title="BHIT Test Bank")
 router = APIRouter(prefix="/api/v1/auth", tags=["Student authentication"])
@@ -27,6 +29,10 @@ strategy = FixedWindowRateLimiter(limiter)
 limits = {router.prefix + "/" + name: RateLimitItemPerMinute(count)
           for name, count in (("register", 5), ("login", 10), ("refresh", 30), ("logout", 30))}
 limits["/api/v1/admin/auth/login"] = RateLimitItemPerMinute(10)
+limits["/api/v1/partner/auth/login"] = RateLimitItemPerMinute(10)
+limits["/api/v1/partner/auth/register"] = RateLimitItemPerMinute(5)
+UPLOADS = {"/api/v1/partner/documents", "/api/v1/partner/profile/logo"}
+limits.update({path: RateLimitItemPerMinute(15) for path in UPLOADS})
 DB = Annotated[Session, Depends(get_db)]
 
 
@@ -50,6 +56,12 @@ async def validation_error(request, exc):
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
     path = request.url.path.rstrip("/")
+    if request.method == "POST" and path in UPLOADS:
+        length = request.headers.get("content-length", "")
+        if not length.isdigit():
+            return error(411, "Upload requires Content-Length")
+        if int(length) > MAX_BYTES + 65536:
+            return error(413, "Maximum upload size is 5 MiB")
     if request.method == "POST" and path in limits:
         host = request.client.host if request.client else "unknown"
         if not await run_in_threadpool(strategy.hit, limits[path], host, path):
@@ -95,6 +107,19 @@ def admin_login(body: Login, db: DB):
     return authenticate(body, db, "admin")
 
 
+@app.post("/api/v1/partner/auth/login", tags=["Partner onboarding"])
+def partner_login(body: Login, db: DB):
+    return authenticate(body, db, "partner")
+
+
+def session_data(db, user):
+    if user.role != "partner":
+        return issue_tokens(db, user)
+    partner = partner_service.get_partner(db, user_id=user.id)
+    info = {**partner_service.summary(partner), **partner_service.onboarding(db, partner)}
+    return {**issue_tokens(db, user), "partner": info}
+
+
 def authenticate(body, db, role):
     identifier = body.identifier.strip()
     try:
@@ -105,13 +130,13 @@ def authenticate(body, db, role):
     if not verify_password(user, body.password.get_secret_value()) or not user or not user.is_active or user.role != role:
         raise HTTPException(401, "Invalid login credentials")
     user.last_login_at = utcnow()
-    return success("Login successful", issue_tokens(db, user))
+    return success("Login successful", session_data(db, user))
 
 
 @router.post("/refresh")
 def refresh(body: Refresh, db: DB):
     user = consume_refresh(db, body.refresh_token.get_secret_value())
-    return success("Session refreshed", issue_tokens(db, user))
+    return success("Session refreshed", session_data(db, user))
 
 
 @router.get("/me")
@@ -135,3 +160,6 @@ def health():
 app.include_router(router)
 app.include_router(admin_router)
 app.include_router(public_router)
+app.include_router(partner_api.router)
+app.include_router(admin_partner_api.router)
+app.include_router(admin_partner_api.public)

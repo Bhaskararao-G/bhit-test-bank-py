@@ -60,7 +60,7 @@ def token_user(db, token, kind):
 
     # Previously issued tokens without a role are student-only.
     role = claims.get("role", "student")
-    if role not in ("admin", "student"):
+    if role not in ("admin", "student", "partner"):
         raise HTTPException(401, "Invalid or expired token")
     user = db.scalar(select(User).filter_by(id=user_id, is_active=True, role=role))
     if not user:
