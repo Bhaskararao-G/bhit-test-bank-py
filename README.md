@@ -2,6 +2,10 @@
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
+## Partner question bank
+
+Apply `alembic upgrade head` through revision `26d58d0e5b90`. See the [eight API operations and examples](docs/QUESTION_BANK.md) and [Postman collection](questions.postman_collection.json). Only approved partners can access their own bank. Text questions work without file storage.
+
 ## Partner onboarding
 
 Install the updated requirements and run `alembic upgrade head` in the virtual environment before serving the new routes. Migration `f3125b117dd8` adds seven tables. Review the API in `/docs`. Paths below start at `/api/v1`.

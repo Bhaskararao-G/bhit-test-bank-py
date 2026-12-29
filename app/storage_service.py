@@ -18,11 +18,11 @@ MAX_BYTES = 5 * 1024 * 1024
 log = logging.getLogger(__name__)
 
 
-def read_upload(file: UploadFile, *, logo=False):
+def read_upload(file: UploadFile, *, logo=False, image_only=False):
     raw = file.file.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise HTTPException(413, "Maximum upload size is 5 MiB")
-    if not logo and file.content_type == "application/pdf":
+    if not (logo or image_only) and file.content_type == "application/pdf":
         if raw.startswith(b"%PDF-") and b"%%EOF" in raw[-1024:]:
             return raw, "application/pdf"
         raise HTTPException(422, "Invalid PDF")
@@ -32,10 +32,12 @@ def read_upload(file: UploadFile, *, logo=False):
             if file.content_type != mime or image.width * image.height > 12_000_000:
                 raise HTTPException(422, "Invalid image type or size")
             image.load()
-            if logo:
-                image.thumbnail((1024, 1024))
+            if logo or image_only:
+                image.thumbnail((1024, 1024) if logo else (2048, 2048))
                 clean = BytesIO()
                 image.convert("RGBA").save(clean, format="PNG")
+                if clean.tell() > MAX_BYTES:
+                    raise HTTPException(413, "Converted PNG exceeds 5 MiB")
                 return clean.getvalue(), "image/png"
             return raw, mime
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):

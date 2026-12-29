@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as HTTPError
 
-from app import admin_partner_api, partner_api, partner_service
+from app import admin_partner_api, partner_api, partner_service, question_api
 from app.catalog_api import admin_router, public_router
 from app.config import settings
 from app.database import User, get_db, utcnow
@@ -31,7 +31,7 @@ limits = {router.prefix + "/" + name: RateLimitItemPerMinute(count)
 limits["/api/v1/admin/auth/login"] = RateLimitItemPerMinute(10)
 limits["/api/v1/partner/auth/login"] = RateLimitItemPerMinute(10)
 limits["/api/v1/partner/auth/register"] = RateLimitItemPerMinute(5)
-UPLOADS = {"/api/v1/partner/documents", "/api/v1/partner/profile/logo"}
+UPLOADS = {"/api/v1/partner/documents", "/api/v1/partner/profile/logo", "/api/v1/partner/question-images"}
 limits.update({path: RateLimitItemPerMinute(15) for path in UPLOADS})
 DB = Annotated[Session, Depends(get_db)]
 
@@ -161,5 +161,6 @@ app.include_router(router)
 app.include_router(admin_router)
 app.include_router(public_router)
 app.include_router(partner_api.router)
+app.include_router(question_api.router)
 app.include_router(admin_partner_api.router)
 app.include_router(admin_partner_api.public)
