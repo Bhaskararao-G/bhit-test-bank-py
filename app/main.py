@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as HTTPError
 
-from app import admin_partner_api, partner_api, partner_service, question_api
+from app import admin_partner_api, partner_api, partner_service, question_api, series_api
 from app.catalog_api import admin_router, public_router
 from app.config import settings
 from app.database import User, get_db, utcnow
@@ -31,7 +31,9 @@ limits = {router.prefix + "/" + name: RateLimitItemPerMinute(count)
 limits["/api/v1/admin/auth/login"] = RateLimitItemPerMinute(10)
 limits["/api/v1/partner/auth/login"] = RateLimitItemPerMinute(10)
 limits["/api/v1/partner/auth/register"] = RateLimitItemPerMinute(5)
-UPLOADS = {"/api/v1/partner/documents", "/api/v1/partner/profile/logo", "/api/v1/partner/question-images"}
+THUMBNAIL = series_api.PREFIX + "/{series_id}/thumbnail"
+UPLOADS = {"/api/v1/partner/documents", "/api/v1/partner/profile/logo", "/api/v1/partner/question-images",
+           THUMBNAIL}
 limits.update({path: RateLimitItemPerMinute(15) for path in UPLOADS})
 DB = Annotated[Session, Depends(get_db)]
 
@@ -56,6 +58,8 @@ async def validation_error(request, exc):
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
     path = request.url.path.rstrip("/")
+    if path.startswith(series_api.PREFIX + "/") and path.endswith("/thumbnail"):
+        path = THUMBNAIL
     if request.method == "POST" and path in UPLOADS:
         length = request.headers.get("content-length", "")
         if not length.isdigit():
@@ -162,5 +166,6 @@ app.include_router(admin_router)
 app.include_router(public_router)
 app.include_router(partner_api.router)
 app.include_router(question_api.router)
+app.include_router(series_api.router)
 app.include_router(admin_partner_api.router)
 app.include_router(admin_partner_api.public)

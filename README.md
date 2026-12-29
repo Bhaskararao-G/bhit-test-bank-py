@@ -2,6 +2,10 @@
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
+## Partner test series
+
+Apply migration `775702fd14a3` with `alembic upgrade head`. Approved partners can manage their own draft series. See the [API guide](docs/TEST_SERIES.md) and [Postman collection](test-series.postman_collection.json).
+
 ## Partner question bank
 
 Apply `alembic upgrade head` through revision `26d58d0e5b90`. See the [eight API operations and examples](docs/QUESTION_BANK.md) and [Postman collection](questions.postman_collection.json). Only approved partners can access their own bank. Text questions work without file storage.

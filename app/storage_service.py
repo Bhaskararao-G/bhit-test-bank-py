@@ -87,16 +87,21 @@ def discard(key):
 
 
 def download(doc):
+    return file_response(doc.storage_key, doc.content_type, doc.document_type,
+                         inline=doc.document_type == "logo")
+
+
+def file_response(key, mime, name, *, inline=False):
     with storage() as local:
         if local:
-            data = (Path(settings.partner_file_dir) / doc.storage_key).read_bytes()
+            data = (Path(settings.partner_file_dir) / key).read_bytes()
         else:
-            obj = client().get_object(Bucket=settings.partner_s3_bucket, Key=doc.storage_key)
+            obj = client().get_object(Bucket=settings.partner_s3_bucket, Key=key)
             with obj["Body"] as stream:
                 data = stream.read()
-    ext = {"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[doc.content_type]
-    disposition = "inline" if doc.document_type == "logo" else "attachment"
-    return Response(data, media_type=doc.content_type, headers={
-        "Content-Disposition": f'{disposition}; filename="{doc.document_type}.{ext}"',
+    ext = {"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[mime]
+    disposition = "inline" if inline else "attachment"
+    return Response(data, media_type=mime, headers={
+        "Content-Disposition": f'{disposition}; filename="{name}.{ext}"',
         "X-Content-Type-Options": "nosniff",
     })

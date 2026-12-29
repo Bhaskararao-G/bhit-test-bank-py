@@ -1,0 +1,192 @@
+{
+  "info": {
+    "name": "BHIT partner test series",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run against an isolated test database. Provide an approved partner access_token and matching catalog IDs. Choose a synthetic JPEG or PNG for thumbnail upload. The final request archives the series created by the first request."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "exam_id",
+      "value": "1"
+    },
+    {
+      "key": "stage_id",
+      "value": "1"
+    },
+    {
+      "key": "language_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create draft",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/test-series",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"IBPS PO Prelims 2027\",\n  \"description\": \"Preliminary exam practice series\",\n  \"exam_id\": {{exam_id}},\n  \"stage_id\": {{stage_id}},\n  \"language_ids\": [\n    {{language_id}}\n  ],\n  \"access_type\": \"paid\",\n  \"price\": 299,\n  \"currency\": \"INR\",\n  \"validity_days\": 180\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"series_id\", pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search drafts",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-series?q=IBPS&status=draft"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Series details",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit draft",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"access_type\": \"free\",\n  \"price\": 0,\n  \"validity_days\": 90\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload or replace thumbnail",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/thumbnail",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": []
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Series summary",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/summary"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Archive test draft",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
