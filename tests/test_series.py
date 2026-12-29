@@ -132,7 +132,8 @@ def test_series_locks(writer):
 def test_seven_series_operations_and_postman(writer):
     base = "/api/v1/partner/test-series"
     routes = {(verb, path) for path, verbs in app.openapi()["paths"].items()
-              if path.startswith(base) for verb in verbs}
+              if path.startswith(base) for verb, operation in verbs.items()
+              if "Partner test series" in operation["tags"]}
     assert len(routes) == 7
     assert not any("duplicate" in path for _, path in routes)
     path = Path(__file__).resolve().parents[1] / "test-series.postman_collection.json"

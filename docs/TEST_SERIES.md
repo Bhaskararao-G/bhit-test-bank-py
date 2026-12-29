@@ -72,7 +72,7 @@ Example response for `GET /api/v1/partner/test-series/42/summary` after editing 
 }
 ```
 
-Test and question counts remain zero until the individual test builder is implemented. Only drafts and rejected series allow edits, thumbnail changes and archiving. DELETE archives the record, retaining its revisions and media. Archived series disappear from the list and return 404 on subsequent reads and writes.
+[Individual test management](INDIVIDUAL_TESTS.md) updates total_tests and total_questions automatically. The latter sums the expected question counts of non-deleted tests. Disable all free previews before switching a paid series to free. Only drafts and rejected series allow edits, thumbnail changes and archiving. DELETE archives the record, retaining its revisions and media. Archived series disappear from the list and return 404 on subsequent reads and writes.
 
 Handle 401 for invalid sessions, 403 for unapproved partners or other roles, 404 for unavailable or unowned resources, 409 for locked states and 422 for invalid input. Uploads can also return 411, 413, 429 or 503.
 

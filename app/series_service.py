@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import and_, delete, func, or_, select
 
+from app.assessment import Assessment
 from app.catalog import Category, Exam, Language, Stage
 from app.database import utcnow
 from app.partner import PartnerCategory, PartnerExam, PartnerLanguage
@@ -39,13 +40,18 @@ def current(partner):
     )).where(Series.partner_id == partner.id, Series.archived_at.is_(None))
 
 
+def require_editable(version):
+    if version.status not in ("draft", "rejected"):
+        raise HTTPException(409, "Only draft and rejected series can be changed")
+
+
 def fetch(db, partner, series_id, *, edit=False):
     query = current(partner).where(Series.id == series_id)
     row = db.execute(query.with_for_update() if edit else query).one_or_none()
     if row is None:
         raise HTTPException(404, "Test series not found")
-    if edit and row[1].status not in ("draft", "rejected"):
-        raise HTTPException(409, "Only draft and rejected series can be changed")
+    if edit:
+        require_editable(row[1])
     return row
 
 
@@ -109,6 +115,12 @@ def save(db, partner, body, series_id=None):
         except ValidationError as exc:
             raise HTTPException(422, exc.errors(include_input=False)[0]["msg"]) from None
 
+    if series_id is not None and version.access_type == "paid" and body.access_type == "free":
+        preview = select(Assessment.id).where(
+            Assessment.series_version_id == version.id, Assessment.deleted_at.is_(None),
+            Assessment.is_free_preview.is_(True)).limit(1).with_for_update()
+        if db.scalar(preview):
+            raise HTTPException(409, "Disable free previews before switching to a free series")
     validate_links(db, partner, body)
     series.updated_at = utcnow()
     if series_id is None:

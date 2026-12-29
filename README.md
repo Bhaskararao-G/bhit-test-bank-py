@@ -2,6 +2,10 @@
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
+## Individual partner tests
+
+Run `alembic upgrade head` through `614ffc1e6a99` to configure mock and scheduled tests under an editable series. See the [five API operations](docs/INDIVIDUAL_TESTS.md) and [Postman collection](individual-tests.postman_collection.json).
+
 ## Partner test series
 
 Apply migration `775702fd14a3` with `alembic upgrade head`. Approved partners can manage their own draft series. See the [API guide](docs/TEST_SERIES.md) and [Postman collection](test-series.postman_collection.json).
