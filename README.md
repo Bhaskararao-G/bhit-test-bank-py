@@ -43,17 +43,17 @@ Install the updated requirements and run `alembic upgrade head` in the virtual e
 | Admin | PATCH /admin/partners/{id}/approve, /reject, /suspend or /reactivate |
 | Public | GET /partners and GET /partners/{id} show approved, active partners |
 
-Only draft and rejected applications allow edits. A rejected document also rejects the application. Delete and replace rejected files before POST /partner/resubmit. Approval requires all submitted documents to be verified. Suspension removes directory visibility and leaves read-only access. Content authoring and sales are separate features.
+Documents and logos are optional by default for all partner types. After profile and expertise are complete, use `can_submit` and `next_step` from onboarding status to allow submission without uploads. Admins must verify any submitted documents before approval. A rejected document also rejects the application. Remove the rejected file before resubmission and replace it if required. Only draft and rejected applications allow edits. Suspension removes directory visibility and leaves read-only access.
 
 ### Private files
 
-Local development uses the ignored `.partner-files/` directory. Keep it outside static file mounts. Render refuses local storage. For Render, set `PARTNER_STORAGE=s3`, `PARTNER_S3_BUCKET`, `AWS_DEFAULT_REGION` and AWS credentials through the service environment. Set `PARTNER_S3_ENDPOINT` for a custom HTTPS endpoint. Use a private bucket with GetObject, PutObject and DeleteObject access under `partners/`. Verify uploads and downloads using synthetic files before onboarding partners. With `PARTNER_STORAGE=disabled` or missing storage, file operations return 503 and new applications cannot complete submission.
+Local development uses the ignored `.partner-files/` directory. Keep it outside static file mounts. Render refuses local storage. For Render, set `PARTNER_STORAGE=s3`, `PARTNER_S3_BUCKET`, `AWS_DEFAULT_REGION` and AWS credentials through the service environment. Set `PARTNER_S3_ENDPOINT` for a custom HTTPS endpoint. Use a private bucket with GetObject, PutObject and DeleteObject access under `partners/`. With `PARTNER_STORAGE=disabled` or missing storage, file operations return 503. Applications without files can still be submitted and approved under the default rules.
 
-Individuals require identity_proof. Institutes, publishers and organizations also require business_registration. Override `PARTNER_REQUIRED_DOCUMENTS` with a JSON object mapping all four partner types to nonempty document type arrays. Upload one file per type as multipart fields `file` and `document_type`. Logos take only `file` at /partner/profile/logo. Maximum 5 MiB per file, JPEG/PNG up to 12 megapixels or PDF for verification documents. PDF checks only inspect the header and end marker. There is no malware scanner.
+Unset `PARTNER_REQUIRED_DOCUMENTS` for optional uploads, or supply a JSON object mapping individual, institute, publisher and organization to required document type arrays. Use `[]` for each type with no requirements. Upload one file per type as multipart fields `file` and `document_type`. Logos take only `file` at /partner/profile/logo. Maximum 5 MiB per file, JPEG/PNG up to 12 megapixels or PDF for verification documents. PDF checks only inspect the header and end marker. There is no malware scanner.
 
 ### Try the workflow
 
-Import [the partner Postman collection](./partner.postman_collection.json) against an isolated, seeded database with a test admin. Set admin_identifier, admin_password, partner_email, partner_mobile and partner_password in a private Postman environment. Select a synthetic PNG or JPEG in the upload request. Run in order with unused registration details. This creates and reviews a real test account in the target database.
+Import [the partner Postman collection](./partner.postman_collection.json) against an isolated, seeded database with a test admin. Set admin_identifier, admin_password, partner_email, partner_mobile and partner_password in a private Postman environment. Skip Upload identity proof, Download document and Verify document for onboarding without files. Otherwise select a synthetic PNG or JPEG for upload. Run in order with unused registration details. This creates and reviews a real test account in the target database.
 
 ## Existing local setup
 

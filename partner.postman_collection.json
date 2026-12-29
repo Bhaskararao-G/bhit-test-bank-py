@@ -2,7 +2,7 @@
   "info": {
     "name": "BHIT partner onboarding and review",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Use an isolated, seeded test DB. Set private variables for admin_identifier, admin_password, partner_email, partner_mobile, partner_password. Use exactly 8 characters for partner_password. Only individual partners may omit business_name. Use a new partner each run. Select a synthetic PNG or JPEG in Upload identity proof. Run this collection in order. No production data."
+    "description": "Use an isolated, seeded test DB. Set private variables for admin_identifier, admin_password, partner_email, partner_mobile, partner_password. Use exactly 8 characters for partner_password. Only individual partners may omit business_name. Use a new partner each run. Skip Upload identity proof, Download document and Verify document for onboarding without files. Otherwise select a synthetic PNG or JPEG in Upload identity proof. Run in order. No production data."
   },
   "variable": [
     {

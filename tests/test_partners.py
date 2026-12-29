@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.catalog import Category, Exam, Language, Subject
 from app import storage_service
-from app.config import settings
+from app.config import Settings, settings
 from app.database import User
 from app.manage import create_admin
 from app.partner import Partner
@@ -171,7 +171,7 @@ def test_file_privacy(partner, monkeypatch):
 
 
 @pytest.fixture
-def application(partner):
+def completed_profile(partner):
     c = partner
     with Session(c.conn, join_transaction_mode="create_savepoint") as db:
         seed(db)
@@ -195,6 +195,28 @@ def application(partner):
         assert c.put(P + "expertise", json=selections | change).status_code == 422
     assert response(c.get(P + "subjects"))[0]["code"] == "QUANT"
     assert response(c.get(P + "expertise"))["languages"][0]["code"] == "en"
+    return c
+
+
+def test_optional_uploads(completed_profile, monkeypatch):
+    c = completed_profile
+    defaults = Settings.model_fields["partner_required_documents"].get_default()
+    assert defaults == {"individual": [], "institute": [], "publisher": [], "organization": []}
+    monkeypatch.setattr(settings, "partner_required_documents", defaults)
+    monkeypatch.setattr(settings, "partner_storage", "disabled")
+    state = response(c.get(P + "onboarding-status"))
+    assert state["can_submit"] and state["next_step"] == "submit_for_approval"
+    assert state["required_documents"] == state["missing_fields"] == []
+    assert state["completion_percentage"] == 100
+    response(c.post(P + "submit-for-approval"))
+    assert response(c.get(c.admin_url + "/documents", headers=c.admin)) == []
+    response(c.patch(c.admin_url + "/approve", headers=c.admin))
+    assert response(c.get(c.public_url))["logo_url"] is None
+
+
+@pytest.fixture
+def application(completed_profile):
+    c = completed_profile
     assert c.post(P + "submit-for-approval").status_code == 422
     response(c.post(P + "profile/logo", files={"file": image()}), 201)
     c.doc_id = upload(c)

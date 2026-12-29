@@ -20,10 +20,10 @@ class Settings(BaseSettings):
     partner_s3_bucket: str | None = None
     partner_s3_endpoint: str | None = None
     partner_required_documents: dict[PartnerType, list[DocumentType]] = {
-        "individual": ["identity_proof"],
-        "institute": ["identity_proof", "business_registration"],
-        "publisher": ["identity_proof", "business_registration"],
-        "organization": ["identity_proof", "business_registration"],
+        "individual": [],
+        "institute": [],
+        "publisher": [],
+        "organization": [],
     }
     cors_origins: tuple[str, ...] = (
         "https://bhit-test-bank-ui-eight.vercel.app",
@@ -35,8 +35,8 @@ class Settings(BaseSettings):
     @classmethod
     def check_document_rules(cls, value):
         from typing import get_args
-        if set(value) != set(get_args(PartnerType)) or not all(value.values()):
-            raise ValueError("Set at least one verification document for each partner type")
+        if set(value) != set(get_args(PartnerType)):
+            raise ValueError("Set a document list for each partner type, using [] for optional uploads")
         return value
 
 
