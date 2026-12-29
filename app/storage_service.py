@@ -18,11 +18,11 @@ MAX_BYTES = 5 * 1024 * 1024
 log = logging.getLogger(__name__)
 
 
-def read_upload(file: UploadFile, *, logo=False):
+def read_upload(file: UploadFile, *, logo=False, image_only=False):
     raw = file.file.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise HTTPException(413, "Maximum upload size is 5 MiB")
-    if not logo and file.content_type == "application/pdf":
+    if not (logo or image_only) and file.content_type == "application/pdf":
         if raw.startswith(b"%PDF-") and b"%%EOF" in raw[-1024:]:
             return raw, "application/pdf"
         raise HTTPException(422, "Invalid PDF")
@@ -32,10 +32,12 @@ def read_upload(file: UploadFile, *, logo=False):
             if file.content_type != mime or image.width * image.height > 12_000_000:
                 raise HTTPException(422, "Invalid image type or size")
             image.load()
-            if logo:
-                image.thumbnail((1024, 1024))
+            if logo or image_only:
+                image.thumbnail((1024, 1024) if logo else (2048, 2048))
                 clean = BytesIO()
                 image.convert("RGBA").save(clean, format="PNG")
+                if clean.tell() > MAX_BYTES:
+                    raise HTTPException(413, "Converted PNG exceeds 5 MiB")
                 return clean.getvalue(), "image/png"
             return raw, mime
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
@@ -85,16 +87,21 @@ def discard(key):
 
 
 def download(doc):
+    return file_response(doc.storage_key, doc.content_type, doc.document_type,
+                         inline=doc.document_type == "logo")
+
+
+def file_response(key, mime, name, *, inline=False):
     with storage() as local:
         if local:
-            data = (Path(settings.partner_file_dir) / doc.storage_key).read_bytes()
+            data = (Path(settings.partner_file_dir) / key).read_bytes()
         else:
-            obj = client().get_object(Bucket=settings.partner_s3_bucket, Key=doc.storage_key)
+            obj = client().get_object(Bucket=settings.partner_s3_bucket, Key=key)
             with obj["Body"] as stream:
                 data = stream.read()
-    ext = {"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[doc.content_type]
-    disposition = "inline" if doc.document_type == "logo" else "attachment"
-    return Response(data, media_type=doc.content_type, headers={
-        "Content-Disposition": f'{disposition}; filename="{doc.document_type}.{ext}"',
+    ext = {"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[mime]
+    disposition = "inline" if inline else "attachment"
+    return Response(data, media_type=mime, headers={
+        "Content-Disposition": f'{disposition}; filename="{name}.{ext}"',
         "X-Content-Type-Options": "nosniff",
     })

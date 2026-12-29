@@ -1,0 +1,119 @@
+{
+  "info": {
+    "name": "BHIT admin series review",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use test data and a private admin_token. Review the selected series, then run only one decision. Use separate pending series IDs for collection runs."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{admin_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "series_id",
+      "value": ""
+    },
+    {
+      "key": "reject_series_id",
+      "value": ""
+    },
+    {
+      "key": "reason",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Pending submissions",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/admin/test-series?status=pending_review&page=1&page_size=20"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Review series",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/admin/test-series/{{series_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/admin/test-series/{{series_id}}/approve"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject with feedback",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/admin/test-series/{{reject_series_id}}/reject",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"reason\":\"{{reason}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

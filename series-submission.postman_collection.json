@@ -1,0 +1,123 @@
+{
+  "info": {
+    "name": "BHIT partner test series submission",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use isolated test data. Set private access_token and series_id of a complete draft. Submission locks editing. Only run the last request after rejection and corrections, setting rejected_series_id."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "series_id",
+      "value": ""
+    },
+    {
+      "key": "rejected_series_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Check readiness",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/validate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private preview",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/preview"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit draft",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/submit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Review history",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/review-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Resubmit corrected series",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/test-series/{{rejected_series_id}}/resubmit"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

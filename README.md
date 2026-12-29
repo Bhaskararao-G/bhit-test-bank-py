@@ -2,6 +2,34 @@
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
+## Admin test series review
+
+See the [admin review guide](docs/ADMIN_SERIES.md) and [Postman collection](admin-series.postman_collection.json) to review, approve or reject partner submissions.
+
+## Partner test series submission
+
+Run `alembic upgrade head` through revision `febb82692b32`. See the [submission guide](docs/SERIES_SUBMISSION.md) and [Postman collection](series-submission.postman_collection.json) for validation, private preview, submission, history and resubmission.
+
+## Assign questions to tests
+
+Apply `alembic upgrade head` through revision `1688a02d8768`. See the [assignment guide](docs/TEST_QUESTIONS.md) and [Postman collection](test-questions.postman_collection.json) for manual selection, automatic proposals, revision pinning, marks and order.
+
+## Partner test sections
+
+Apply `alembic upgrade head` through revision `9401417db456`. See the [section management guide](docs/TEST_SECTIONS.md) and [Postman collection](test-sections.postman_collection.json) for ordering, marking and time allocation.
+
+## Individual partner tests
+
+Run `alembic upgrade head` through `614ffc1e6a99` to configure mock and scheduled tests under an editable series. See the [five API operations](docs/INDIVIDUAL_TESTS.md) and [Postman collection](individual-tests.postman_collection.json).
+
+## Partner test series
+
+Apply migration `775702fd14a3` with `alembic upgrade head`. Approved partners can manage their own draft series. See the [API guide](docs/TEST_SERIES.md) and [Postman collection](test-series.postman_collection.json).
+
+## Partner question bank
+
+Apply `alembic upgrade head` through revision `26d58d0e5b90`. See the [eight API operations and examples](docs/QUESTION_BANK.md) and [Postman collection](questions.postman_collection.json). Only approved partners can access their own bank. Text questions work without file storage.
+
 ## Partner onboarding
 
 Install the updated requirements and run `alembic upgrade head` in the virtual environment before serving the new routes. Migration `f3125b117dd8` adds seven tables. Review the API in `/docs`. Paths below start at `/api/v1`.
@@ -15,17 +43,17 @@ Install the updated requirements and run `alembic upgrade head` in the virtual e
 | Admin | PATCH /admin/partners/{id}/approve, /reject, /suspend or /reactivate |
 | Public | GET /partners and GET /partners/{id} show approved, active partners |
 
-Only draft and rejected applications allow edits. A rejected document also rejects the application. Delete and replace rejected files before POST /partner/resubmit. Approval requires all submitted documents to be verified. Suspension removes directory visibility and leaves read-only access. Content authoring and sales are separate features.
+Documents and logos are optional by default for all partner types. After profile and expertise are complete, use `can_submit` and `next_step` from onboarding status to allow submission without uploads. Admins must verify any submitted documents before approval. A rejected document also rejects the application. Remove the rejected file before resubmission and replace it if required. Only draft and rejected applications allow edits. Suspension removes directory visibility and leaves read-only access.
 
 ### Private files
 
-Local development uses the ignored `.partner-files/` directory. Keep it outside static file mounts. Render refuses local storage. For Render, set `PARTNER_STORAGE=s3`, `PARTNER_S3_BUCKET`, `AWS_DEFAULT_REGION` and AWS credentials through the service environment. Set `PARTNER_S3_ENDPOINT` for a custom HTTPS endpoint. Use a private bucket with GetObject, PutObject and DeleteObject access under `partners/`. Verify uploads and downloads using synthetic files before onboarding partners. With `PARTNER_STORAGE=disabled` or missing storage, file operations return 503 and new applications cannot complete submission.
+Local development uses the ignored `.partner-files/` directory. Keep it outside static file mounts. Render refuses local storage. For Render, set `PARTNER_STORAGE=s3`, `PARTNER_S3_BUCKET`, `AWS_DEFAULT_REGION` and AWS credentials through the service environment. Set `PARTNER_S3_ENDPOINT` for a custom HTTPS endpoint. Use a private bucket with GetObject, PutObject and DeleteObject access under `partners/`. With `PARTNER_STORAGE=disabled` or missing storage, file operations return 503. Applications without files can still be submitted and approved under the default rules.
 
-Individuals require identity_proof. Institutes, publishers and organizations also require business_registration. Override `PARTNER_REQUIRED_DOCUMENTS` with a JSON object mapping all four partner types to nonempty document type arrays. Upload one file per type as multipart fields `file` and `document_type`. Logos take only `file` at /partner/profile/logo. Maximum 5 MiB per file, JPEG/PNG up to 12 megapixels or PDF for verification documents. PDF checks only inspect the header and end marker. There is no malware scanner.
+Unset `PARTNER_REQUIRED_DOCUMENTS` for optional uploads, or supply a JSON object mapping individual, institute, publisher and organization to required document type arrays. Use `[]` for each type with no requirements. Upload one file per type as multipart fields `file` and `document_type`. Logos take only `file` at /partner/profile/logo. Maximum 5 MiB per file, JPEG/PNG up to 12 megapixels or PDF for verification documents. PDF checks only inspect the header and end marker. There is no malware scanner.
 
 ### Try the workflow
 
-Import [the partner Postman collection](./partner.postman_collection.json) against an isolated, seeded database with a test admin. Set admin_identifier, admin_password, partner_email, partner_mobile and partner_password in a private Postman environment. Select a synthetic PNG or JPEG in the upload request. Run in order with unused registration details. This creates and reviews a real test account in the target database.
+Import [the partner Postman collection](./partner.postman_collection.json) against an isolated, seeded database with a test admin. Set admin_identifier, admin_password, partner_email, partner_mobile and partner_password in a private Postman environment. Skip Upload identity proof, Download document and Verify document for onboarding without files. Otherwise select a synthetic PNG or JPEG for upload. Run in order with unused registration details. This creates and reviews a real test account in the target database.
 
 ## Existing local setup
 

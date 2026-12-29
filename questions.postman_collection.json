@@ -1,0 +1,227 @@
+{
+  "info": {
+    "name": "BHIT partner question bank",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use a test database, an approved partner's access_token in a private environment and matching active catalog IDs. Run in order to create and soft-delete one test question. The final upload is optional and requires a JPEG or PNG."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "exam_id",
+      "value": "1"
+    },
+    {
+      "key": "stage_id",
+      "value": "1"
+    },
+    {
+      "key": "subject_id",
+      "value": "1"
+    },
+    {
+      "key": "topic_id",
+      "value": "1"
+    },
+    {
+      "key": "difficulty_level_id",
+      "value": "1"
+    },
+    {
+      "key": "question_type_id",
+      "value": "1"
+    },
+    {
+      "key": "language_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create question",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/questions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"exam_id\": {{exam_id}},\n  \"stage_id\": {{stage_id}},\n  \"subject_id\": {{subject_id}},\n  \"topic_id\": {{topic_id}},\n  \"difficulty_level_id\": {{difficulty_level_id}},\n  \"question_type_id\": {{question_type_id}},\n  \"translations\": [\n    {\n      \"language_id\": {{language_id}},\n      \"question_text\": \"What is 20% of 500?\",\n      \"explanation\": \"Divide 500 by five.\"\n    }\n  ],\n  \"options\": [\n    {\n      \"key\": \"A\",\n      \"translations\": [\n        {\n          \"language_id\": {{language_id}},\n          \"text\": \"50\"\n        }\n      ]\n    },\n    {\n      \"key\": \"B\",\n      \"translations\": [\n        {\n          \"language_id\": {{language_id}},\n          \"text\": \"100\"\n        }\n      ]\n    },\n    {\n      \"key\": \"C\",\n      \"translations\": [\n        {\n          \"language_id\": {{language_id}},\n          \"text\": \"150\"\n        }\n      ]\n    },\n    {\n      \"key\": \"D\",\n      \"translations\": [\n        {\n          \"language_id\": {{language_id}},\n          \"text\": \"200\"\n        }\n      ]\n    }\n  ],\n  \"correct_option\": \"B\",\n  \"tag_ids\": []\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"question_id\", pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find questions",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/questions?q=500&status=active"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Question details",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/questions/{{question_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update explanation",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/questions/{{question_id}}?expected_version=1",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"translations\": [\n    {\n      \"language_id\": {{language_id}},\n      \"question_text\": \"What is 20% of 500?\",\n      \"explanation\": \"500 × 0.20 = 100\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deactivate",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/questions/{{question_id}}/deactivate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activate",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/questions/{{question_id}}/activate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Soft delete test question",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/partner/questions/{{question_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload image (optional)",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/question-images",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": []
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"image_id\", pm.response.json().data.image_id);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

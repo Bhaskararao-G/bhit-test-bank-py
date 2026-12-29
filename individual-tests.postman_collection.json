@@ -1,0 +1,138 @@
+{
+  "info": {
+    "name": "BHIT individual partner tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use a local test database and an approved partner's private access_token. Set series_id to an editable series. Run in order. The final request soft-deletes the sample test."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "series_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create mock test",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/tests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"IBPS PO Mock Test 01\",\n  \"test_type\": \"mock\",\n  \"instructions\": \"Answer all questions.\",\n  \"duration_minutes\": 60,\n  \"expected_question_count\": 100,\n  \"default_marks\": 1,\n  \"negative_marking_enabled\": true,\n  \"default_negative_marks\": 0.25,\n  \"max_attempts\": 3,\n  \"sectional_timer_enabled\": true,\n  \"shuffle_questions\": true,\n  \"shuffle_options\": false,\n  \"result_visibility\": \"immediate\",\n  \"answer_review_visibility\": \"after_submission\",\n  \"is_free_preview\": false,\n  \"display_order\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"test_id\", pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List mock tests",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-series/{{series_id}}/tests?test_type=mock&page=1&page_size=20"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read test details",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/tests/{{test_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit test",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/tests/{{test_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"expected_question_count\": 80,\n  \"duration_minutes\": 50,\n  \"display_order\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Soft delete sample test",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/partner/tests/{{test_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
