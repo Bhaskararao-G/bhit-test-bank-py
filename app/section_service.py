@@ -1,27 +1,43 @@
 """Partner-owned section operations. All mutations hold the parent test lock."""
 from fastapi import HTTPException
+from sqlalchemy import delete, func, select
+
 from app import assessment_service, series_service
 from app.assessment import Assessment
+from app.assignment import Assignment
 from app.database import utcnow
 from app.section import Section
 from app.section_rules import sections, validate_allocation, validate_subjects
 
 
-def describe(test, item):
+def allocation_stats(db, test_id):
+    query = (select(Assignment.section_id, func.count(), func.count(Assignment.marks),
+                    func.sum(Assignment.marks))
+             .where(Assignment.test_id == test_id).group_by(Assignment.section_id))
+    return {key: (n, overrides, total or 0) for key, n, overrides, total in db.execute(query)}
+
+
+def describe(test, item, stats):
     marks = test.default_marks if item.marks_per_question is None else item.marks_per_question
     penalty = test.default_negative_marks if item.negative_marks is None else item.negative_marks
+    count, overrides, points = stats.get(item.id, (0, 0, 0))
     return dict(id=item.id, test_id=item.test_id, title=item.title, subject_id=item.subject_id,
                 display_order=item.display_order, expected_question_count=item.expected_question_count,
                 duration_minutes=item.duration_minutes, marks_per_question=marks, negative_marks=penalty,
                 inherits_marks=item.marks_per_question is None, inherits_negative_marks=item.negative_marks is None,
-                total_marks=marks * item.expected_question_count)
+                assigned_questions=count, remaining_questions=item.expected_question_count - count,
+                assigned_marks=points + marks * (count - overrides),
+                total_marks=points + marks * (item.expected_question_count - overrides))
 
 
-def listing(test, rows):
-    items = [describe(test, row) for row in rows]
+def listing(db, test, rows):
+    stats = allocation_stats(db, test.id)
+    items = [describe(test, row, stats) for row in rows]
     minutes = sum(row.duration_minutes or 0 for row in rows)
     questions = sum(row.expected_question_count for row in rows)
     return dict(test_id=test.id, items=items, total=len(rows), total_questions=questions,
+                assigned_questions=sum(item["assigned_questions"] for item in items),
+                assigned_marks=sum(item["assigned_marks"] for item in items),
                 total_marks=sum(item["total_marks"] for item in items),
                 remaining_questions=test.expected_question_count - questions,
                 sectional_timer_enabled=test.sectional_timer_enabled, total_minutes=minutes,
@@ -30,7 +46,7 @@ def listing(test, rows):
 
 def list_sections(db, partner, test_id):
     _, _, test = assessment_service.fetch(db, partner, test_id)
-    return listing(test, sections(db, test.id))
+    return listing(db, test, sections(db, test.id))
 
 
 def editable_section(db, partner, section_id):
@@ -64,6 +80,12 @@ def save(db, partner, body, *, test_id=None, section_id=None):
     else:
         series, version, test, rows, item = editable_section(db, partner, section_id)
         rows.remove(item)
+        assigned = list(db.scalars(select(Assignment.id).where(
+            Assignment.section_id == section_id).with_for_update()))
+        if assigned and changes.get("subject_id", item.subject_id) != item.subject_id:
+            raise HTTPException(409, "Remove assigned questions before changing the subject")
+        if changes.get("expected_question_count", item.expected_question_count) < len(assigned):
+            raise HTTPException(409, "Section capacity cannot be less than the assigned question count")
 
     position = changes.pop("display_order", item.display_order)
     if position is None:
@@ -78,12 +100,13 @@ def save(db, partner, body, *, test_id=None, section_id=None):
         validate_subjects(db, partner, version.stage_id, {item.subject_id})
     db.add(item)
     commit_order(db, series, test, rows)
-    return describe(test, item)
+    return describe(test, item, allocation_stats(db, test.id))
 
 
 def remove(db, partner, section_id):
     series, _, test, rows, item = editable_section(db, partner, section_id)
     rows.remove(item)
+    db.execute(delete(Assignment).where(Assignment.section_id == section_id))
     item.deleted_at = utcnow()
     commit_order(db, series, test, rows)
     return {"id": section_id}
@@ -96,4 +119,4 @@ def reorder(db, partner, test_id, section_ids):
         raise HTTPException(422, "Supply all current section IDs belonging to this test")
     rows = [by_id[key] for key in section_ids]
     commit_order(db, series, test, rows)
-    return listing(test, rows)
+    return listing(db, test, rows)

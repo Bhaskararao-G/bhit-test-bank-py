@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as HTTPError
 
-from app import (admin_partner_api, assessment_api, partner_api, partner_service,
+from app import (admin_partner_api, assessment_api, assignment_api, partner_api, partner_service,
                  question_api, section_api, series_api)
 from app.catalog_api import admin_router, public_router
 from app.config import settings
@@ -170,5 +170,6 @@ app.include_router(question_api.router)
 app.include_router(series_api.router)
 app.include_router(assessment_api.router)
 app.include_router(section_api.router)
+app.include_router(assignment_api.router)
 app.include_router(admin_partner_api.router)
 app.include_router(admin_partner_api.public)

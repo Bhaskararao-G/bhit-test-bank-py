@@ -75,7 +75,7 @@ Example GET response for one section in a 100-question, 60-minute test:
 }
 ```
 
-Untimed tests return null for remaining_minutes. The counts measure planned allocations. Assigning questions from the question bank is a separate workflow.
+Untimed tests return null for remaining_minutes. The counts measure planned allocations. [Assign questions](TEST_QUESTIONS.md) to populate assigned_questions and assigned_marks. The per-section remaining_questions counts unfilled slots. The top-level remaining_questions counts questions still to allocate to sections. Planned total_marks accounts for individual overrides.
 
 Invalid sessions return 401, unapproved partners and other roles 403, unavailable resources 404, locked series 409 and invalid input 422. Parent test edits must still fit existing sections. A stage change must preserve the subject mappings of all live sections.
 

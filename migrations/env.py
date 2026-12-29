@@ -1,6 +1,6 @@
 from alembic import context
 from app.database import Base, engine
-from app import assessment, catalog, partner, question, section, series  # Register application tables in Base.metadata.
+from app import assessment, assignment, catalog, partner, question, section, series
 
 with engine.connect() as connection:
     context.configure(connection=connection, target_metadata=Base.metadata)

@@ -1,0 +1,186 @@
+{
+  "info": {
+    "name": "BHIT partner test question mapping",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use an approved partner's private access_token, an empty disposable section_id with two slots, and a difficulty_level_id with at least two eligible questions. Inspect the proposal before confirming. The last call removes the first assignment only."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "section_id",
+      "value": ""
+    },
+    {
+      "key": "difficulty_level_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Propose questions",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/test-sections/{{section_id}}/auto-select",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"difficulty_distribution\": [\n    {\n      \"difficulty_level_id\": {{difficulty_level_id}},\n      \"count\": 2\n    }\n  ],\n  \"exclude_existing_questions\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+              "[\"selection\",\"first_assignment_id\",\"order\"].forEach(k => pm.collectionVariables.unset(k));",
+              "const proposal = pm.response.json().data;",
+              "pm.test(\"Enough eligible questions\", () => pm.expect(proposal.can_apply).to.equal(true));",
+              "if (proposal.can_apply) pm.collectionVariables.set(\"selection\", JSON.stringify(proposal.selection));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm reviewed selection",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/test-sections/{{section_id}}/questions",
+        "body": {
+          "mode": "raw",
+          "raw": "{{selection}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const ids = pm.response.json().data.items.map(row => row.id);",
+              "  pm.collectionVariables.set(\"first_assignment_id\", ids[0]);",
+              "  pm.collectionVariables.set(\"order\", JSON.stringify({test_question_ids: ids.reverse()}));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List assigned questions",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/test-sections/{{section_id}}/questions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Override marks",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/test-questions/{{first_assignment_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"marks\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reverse the order",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/test-sections/{{section_id}}/questions/reorder",
+        "body": {
+          "mode": "raw",
+          "raw": "{{order}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remove the first assignment",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/partner/test-questions/{{first_assignment_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

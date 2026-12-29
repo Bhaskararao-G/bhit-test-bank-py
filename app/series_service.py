@@ -7,9 +7,11 @@ from pydantic import ValidationError
 from sqlalchemy import and_, delete, func, or_, select
 
 from app.assessment import Assessment
+from app.assignment import Assignment
 from app.catalog import Category, Exam, Language, Stage
 from app.database import utcnow
 from app.partner import PartnerCategory, PartnerExam, PartnerLanguage
+from app.question import QuestionTranslation
 from app.section_rules import validate_stage_change
 from app.series import Series, SeriesLanguage, SeriesVersion
 from app.series_schemas import SeriesBody
@@ -125,6 +127,20 @@ def save(db, partner, body, series_id=None):
     validate_links(db, partner, body)
     if series_id is not None and body.stage_id != version.stage_id:
         validate_stage_change(db, partner, version, body.stage_id)
+    if series_id is not None:
+        assigned = (select(Assignment.question_version_id)
+                    .join(Assessment, Assignment.test_id == Assessment.id)
+                    .where(Assessment.series_version_id == version.id, Assessment.deleted_at.is_(None)))
+        if body.stage_id != version.stage_id and db.scalar(assigned.limit(1).with_for_update()):
+            raise HTTPException(409, "Remove assigned questions before switching stages")
+        if set(body.language_ids) - set(previous):
+            translated = (select(QuestionTranslation.version_id)
+                          .where(QuestionTranslation.language_id.in_(body.language_ids))
+                          .group_by(QuestionTranslation.version_id)
+                          .having(func.count() == len(body.language_ids)))
+            missing = assigned.where(Assignment.question_version_id.not_in(translated))
+            if db.scalar(missing.limit(1).with_for_update()):
+                raise HTTPException(409, "Assigned questions lack a selected language")
     series.updated_at = utcnow()
     if series_id is None:
         db.add(series)

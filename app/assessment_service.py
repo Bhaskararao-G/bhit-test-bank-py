@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 
 from app import series_service
 from app.assessment import Assessment
+from app.assignment import Assignment
 from app.assessment_schemas import AssessmentBody
 from app.database import utcnow
 from app.section_rules import sections, validate_allocation
@@ -86,6 +87,11 @@ def save(db, partner, body, *, series_id=None, test_id=None):
 
     if test_id is not None:
         validate_allocation(body, sections(db, item.id, lock=True))
+        if not body.negative_marking_enabled:
+            penalty = select(Assignment.id).where(
+                Assignment.test_id == test_id, Assignment.negative_marks > 0).limit(1)
+            if db.scalar(penalty.with_for_update()):
+                raise HTTPException(409, "Clear question penalties before disabling negative marking")
     if body.is_free_preview and version.access_type != "paid":
         raise HTTPException(422, "Free previews apply only to paid series")
     if body.end_at and body.end_at.replace(tzinfo=None) <= utcnow():
