@@ -2,6 +2,10 @@
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
+## Admin test series review
+
+See the [admin review guide](docs/ADMIN_SERIES.md) and [Postman collection](admin-series.postman_collection.json) to review, approve or reject partner submissions.
+
 ## Partner test series submission
 
 Run `alembic upgrade head` through revision `febb82692b32`. See the [submission guide](docs/SERIES_SUBMISSION.md) and [Postman collection](series-submission.postman_collection.json) for validation, private preview, submission, history and resubmission.

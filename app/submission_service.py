@@ -172,6 +172,10 @@ def report(db, partner, series, version, *, lock=False):
 
 def preview(db, partner, series_id):
     series, version = series_service.fetch(db, partner, series_id)
+    return preview_version(db, partner, series, version)
+
+
+def preview_version(db, partner, series, version):
     ids = series_service.languages(db, [version.id])[version.id]
     result = series_service.describe(series, version, ids)
     tests, sections, assignments = load_content(db, partner, version, False)

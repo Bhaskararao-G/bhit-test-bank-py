@@ -37,10 +37,14 @@ def validate_links(db, partner, body):
         raise HTTPException(422, "Choose active languages in your approved expertise")
 
 
-def current(partner):
+def current_versions():
     return select(Series, SeriesVersion).join(SeriesVersion, and_(
         SeriesVersion.series_id == Series.id, SeriesVersion.version == Series.version
-    )).where(Series.partner_id == partner.id, Series.archived_at.is_(None))
+    )).where(Series.archived_at.is_(None))
+
+
+def current(partner):
+    return current_versions().where(Series.partner_id == partner.id)
 
 
 def require_editable(version):
@@ -83,7 +87,10 @@ def describe(series, version, language_ids):
 
 
 def list_series(db, partner, filters):
-    query = current(partner)
+    return list_versions(db, current(partner), filters)
+
+
+def list_versions(db, query, filters):
     for name in ("exam_id", "stage_id", "access_type", "status"):
         value = getattr(filters, name)
         if value is not None:

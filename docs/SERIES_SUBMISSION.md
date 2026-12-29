@@ -44,7 +44,7 @@ Both POST operations recheck readiness. A successful draft submission returns HT
 }
 ```
 
-While pending review, disable editing for the series and its tests, sections and question assignments. Submission does not publish content. Admin review and publication are separate work.
+While pending review, disable editing for the series and its tests, sections and question assignments. [Admin review](ADMIN_SERIES.md) can approve the series or return it for corrections. Approval does not publish content.
 
 - **422** for incomplete content includes the validation report in `data`. The status stays unchanged.
 - **409** indicates a conflicting state. Refresh the series before retrying.

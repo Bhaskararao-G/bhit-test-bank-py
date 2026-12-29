@@ -4,12 +4,15 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.assessment import Assessment
 from app.catalog import Topic
 from app.database import utcnow
 from app.main import app
+from app.manage import create_admin
 from app.partner import Partner
+from app.schemas import Register
 from app.series import SeriesReview, SeriesVersion
 
 ROOT = "http://testserver/api/v1/partner"
@@ -30,14 +33,24 @@ def ready(author):
     return c
 
 
+@pytest.fixture
+def review(ready):
+    c = ready
+    with Session(c.conn, join_transaction_mode="create_savepoint") as db:
+        c.admin_id = create_admin(db, Register(name="Reviewer", mobile="9988776655",
+            email="review@example.com", password="Demo@123", confirm_password="Demo@123")).id
+        db.commit()
+    login = data(c.post("http://testserver/api/v1/admin/auth/login",
+                        json={"identifier": "review@example.com", "password": "Demo@123"}))
+    c.admin = {"Authorization": "Bearer " + login["access_token"]}
+    c.queue = "http://testserver/api/v1/admin/test-series"
+    c.detail = f"{c.queue}/{c.sid}"
+    return c
+
+
 def reject(c):
-    # Simulate an admin decision until the separate reviewer API is added.
-    version = c.conn.scalar(select(SeriesVersion.id).where(SeriesVersion.series_id == c.sid))
-    c.conn.execute(SeriesVersion.__table__.update().where(SeriesVersion.id == version).values(status="rejected"))
-    actor = c.conn.scalar(select(Partner.user_id).where(Partner.id == c.pid))
-    c.conn.execute(SeriesReview.__table__.insert().values(
-        version_id=version, action="reject", old_status="pending_review", new_status="rejected",
-        action_by=actor, reason="Please correct the instructions"))
+    return data(c.patch(c.detail + "/reject", headers=c.admin,
+                        json={"reason": "Please correct the instructions"}))
 
 
 def test_incomplete_series(author):
@@ -54,8 +67,8 @@ def test_incomplete_series(author):
     assert data(c.post(c.series + "/submit"), 422)["total_tests"] == 0
 
 
-def test_approval_lock_and_history(ready):
-    c = ready
+def test_approval_lock_and_history(review):
+    c = review
     assert c.post(c.series + "/resubmit").status_code == 409
     assert data(c.get(c.series + "/validate"))["can_submit"]
     submitted = data(c.post(c.series + "/submit"))
@@ -80,6 +93,15 @@ def test_approval_lock_and_history(ready):
     events = data(c.get(c.series + "/review-history"))
     assert [e["action"] for e in events] == ["submit", "reject", "resubmit"]
     assert events[1]["reason"] == "Please correct the instructions"
+    result = data(c.patch(c.detail + "/approve", headers=c.admin))
+    assert result["status"] == data(c.get(c.series))["status"] == "approved"
+    assert c.patch(c.test, json={"title": "Change"}).status_code == 409
+    assert c.patch(c.detail + "/approve", headers=c.admin).status_code == 409
+    assert c.patch(c.detail + "/reject", headers=c.admin, json={"reason": "Late"}).status_code == 409
+    events = data(c.get(c.series + "/review-history"))
+    assert [e["action"] for e in events] == ["submit", "reject", "resubmit", "approve"]
+    for event in events[1::2]:
+        assert c.conn.scalar(select(SeriesReview.action_by).filter_by(id=event["id"])) == c.admin_id
 
 
 def test_snapshot_preview(ready):
@@ -142,7 +164,52 @@ def test_private_series_access(ready):
     verify(404)
 
 
-def test_postman_submission(ready):
+def test_admin_queue_and_details(review):
+    c = review
+    assert c.patch(c.detail + "/approve", headers=c.admin).status_code == 409
+    data(c.post(c.series + "/submit"))
+    detail = data(c.get(c.detail, headers=c.admin))
+    assert detail["partner"]["id"] == c.pid
+    assert detail["tests"] == data(c.get(c.series + "/preview"))["tests"]
+    assert c.get(c.detail + "?image_id=999999", headers=c.admin).status_code == 404
+    params = dict(status="pending_review", page_size=1, q=detail["series_code"])
+    page = data(c.get(c.queue, headers=c.admin, params=params))
+    assert page["total"] == 1 and page["items"][0]["id"] == c.sid
+    for key, value in [("status", "approved"), ("page", 2)]:
+        assert not data(c.get(c.queue, headers=c.admin, params=params | {key: value}))["items"]
+    for body in [{}, {"reason": "   "}, {"reason": "a" * 1001}]:
+        assert c.patch(c.detail + "/reject", headers=c.admin, json=body).status_code == 422
+    reject(c)
+    data(c.delete(c.series))
+    assert c.get(c.detail, headers=c.admin).status_code == 404
+    assert c.patch(c.detail + "/approve", headers=c.admin).status_code == 404
+
+
+def test_admin_review_permissions(review):
+    c = review
+    data(c.post(c.series + "/submit"))
+    for status in (403, 401):
+        if status == 401:
+            c.headers.pop("Authorization")
+        assert c.get(c.queue).status_code == c.get(c.detail).status_code == status
+        assert c.patch(c.detail + "/approve").status_code == status
+        assert c.patch(c.detail + "/reject", json={"reason": "Invalid"}).status_code == status
+
+
+def test_approval_rechecks_eligibility(review):
+    c = review
+    data(c.post(c.series + "/submit"))
+    partner = Partner.__table__.update().where(Partner.id == c.pid)
+    c.conn.execute(partner.values(status="suspended"))
+    assert c.patch(c.detail + "/approve", headers=c.admin).status_code == 409
+    c.conn.execute(partner.values(status="approved"))
+    c.conn.execute(Topic.__table__.update().where(Topic.id == c.topic).values(is_active=False))
+    assert data(c.patch(c.detail + "/approve", headers=c.admin), 422)["errors"]
+    assert len(data(c.get(c.series + "/review-history"))) == 1
+    assert reject(c)["status"] == "rejected"
+
+
+def test_postman_submission(ready, review):
     operations = {(verb, path) for path, methods in app.openapi()["paths"].items()
                   for verb, op in methods.items() if "Partner series submission" in op.get("tags", [])}
     assert len(operations) == 5

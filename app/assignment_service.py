@@ -73,6 +73,15 @@ def describe(test, section, link, question, revision):
                 question=revision.content)
 
 
+def assigned_image(db, rows, image_id):
+    for _, question, revision in rows:
+        if image_id in QuestionBody.model_validate(revision.content).image_ids():
+            image = db.scalar(select(QuestionImage).filter_by(id=image_id, partner_id=question.partner_id))
+            if image:
+                return storage_service.download(image)
+    raise HTTPException(404, "Image not found")
+
+
 def contents(db, test, section, *, image_id=None, lock=False):
     query = (select(Assignment, Question, QuestionVersion)
              .join(Question, Question.id == Assignment.question_id)
@@ -80,12 +89,7 @@ def contents(db, test, section, *, image_id=None, lock=False):
              .where(Assignment.section_id == section.id).order_by(Assignment.display_order))
     rows = db.execute(query.with_for_update() if lock else query).all()
     if image_id is not None:
-        for _, question, revision in rows:
-            if image_id in QuestionBody.model_validate(revision.content).image_ids():
-                image = db.scalar(select(QuestionImage).filter_by(id=image_id, partner_id=question.partner_id))
-                if image:
-                    return storage_service.download(image)
-        raise HTTPException(404, "Image not found")
+        return assigned_image(db, rows, image_id)
     items = [describe(test, section, *row) for row in rows]
     return dict(test_id=test.id, section_id=section.id, items=items, total=len(items),
                 remaining_questions=section.expected_question_count - len(items),
