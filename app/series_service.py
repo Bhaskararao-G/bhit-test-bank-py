@@ -10,6 +10,7 @@ from app.assessment import Assessment
 from app.catalog import Category, Exam, Language, Stage
 from app.database import utcnow
 from app.partner import PartnerCategory, PartnerExam, PartnerLanguage
+from app.section_rules import validate_stage_change
 from app.series import Series, SeriesLanguage, SeriesVersion
 from app.series_schemas import SeriesBody
 
@@ -122,6 +123,8 @@ def save(db, partner, body, series_id=None):
         if db.scalar(preview):
             raise HTTPException(409, "Disable free previews before switching to a free series")
     validate_links(db, partner, body)
+    if series_id is not None and body.stage_id != version.stage_id:
+        validate_stage_change(db, partner, version, body.stage_id)
     series.updated_at = utcnow()
     if series_id is None:
         db.add(series)

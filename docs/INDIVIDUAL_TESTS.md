@@ -76,7 +76,7 @@ PATCH replaces supplied fields and validates the complete result. To turn a sche
 
 Use `GET /api/v1/partner/test-series/42/tests?q=mock&test_type=mock&is_free_preview=false&page=1&page_size=20`. All filters are optional. The maximum page size is 100. Results sort by display_order then ID, both ascending. Set display_order on creation or edit.
 
-Creating, editing or deleting a test updates the current series revision in the same transaction. total_tests counts non-deleted tests. total_questions sums their expected_question_count values. These are planned counts. Question assignments, sections and student attempt execution are separate modules.
+Creating, editing or deleting a test updates the current series revision in the same transaction. total_tests counts non-deleted tests. total_questions sums their expected_question_count values. These are planned counts. See [section management](TEST_SECTIONS.md) for subject allocations. Question assignments and student attempt execution are separate modules.
 
 Only the owning approved partner can read these tests. Edits require the series to be draft or rejected. Another partner's test, an archived series or a deleted test returns 404. Invalid input returns 422, locked series return 409 and invalid sessions or roles return 401 or 403.
 

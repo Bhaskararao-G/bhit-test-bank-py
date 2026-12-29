@@ -9,6 +9,7 @@ from app import series_service
 from app.assessment import Assessment
 from app.assessment_schemas import AssessmentBody
 from app.database import utcnow
+from app.section_rules import sections, validate_allocation
 from app.series import SeriesVersion
 
 
@@ -25,10 +26,14 @@ def describe(series, item):
                 created_at=item.created_at, updated_at=item.updated_at, **fields(item))
 
 
+def current(partner):
+    return (series_service.current(partner).add_columns(Assessment)
+            .join(Assessment, Assessment.series_version_id == SeriesVersion.id)
+            .where(Assessment.deleted_at.is_(None)))
+
+
 def fetch(db, partner, test_id, *, edit=False):
-    query = (series_service.current(partner).add_columns(Assessment)
-             .join(Assessment, Assessment.series_version_id == SeriesVersion.id)
-             .where(Assessment.id == test_id, Assessment.deleted_at.is_(None)))
+    query = current(partner).where(Assessment.id == test_id)
     row = db.execute(query.with_for_update() if edit else query).one_or_none()
     if row is None:
         raise HTTPException(404, "Test not found")
@@ -79,6 +84,8 @@ def save(db, partner, body, *, series_id=None, test_id=None):
         except ValidationError as exc:
             raise HTTPException(422, exc.errors(include_input=False)[0]["msg"]) from None
 
+    if test_id is not None:
+        validate_allocation(body, sections(db, item.id, lock=True))
     if body.is_free_preview and version.access_type != "paid":
         raise HTTPException(422, "Free previews apply only to paid series")
     if body.end_at and body.end_at.replace(tzinfo=None) <= utcnow():

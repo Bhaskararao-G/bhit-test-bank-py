@@ -1,0 +1,151 @@
+{
+  "info": {
+    "name": "BHIT partner test sections",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run against an empty draft test with at least 10 questions and 10 minutes. Set access_token privately, test_id and a mapped subject_id. The last request soft-deletes the sample section."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "test_id",
+      "value": ""
+    },
+    {
+      "key": "subject_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create section",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/partner/tests/{{test_id}}/sections",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Quantitative Aptitude\",\n  \"subject_id\": {{subject_id}},\n  \"duration_minutes\": 10,\n  \"expected_question_count\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) pm.collectionVariables.set(\"section_id\", pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List sections",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/partner/tests/{{test_id}}/sections"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit section",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/test-sections/{{section_id}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"marks_per_question\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reorder sections",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/partner/tests/{{test_id}}/sections/reorder",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"section_ids\": [\n    {{section_id}}\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remove example section",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/partner/test-sections/{{section_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

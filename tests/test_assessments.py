@@ -156,7 +156,7 @@ def test_series_status_and_archive(writer):
 
 def test_five_operations_and_postman(writer):
     operations = {(verb, path) for path, methods in app.openapi()["paths"].items()
-                  if path.startswith("/api/v1/partner/") and "/tests" in path for verb in methods}
+                  for verb, operation in methods.items() if "Partner tests" in operation.get("tags", [])}
     assert len(operations) == 5
     path = Path(__file__).resolve().parents[1] / "individual-tests.postman_collection.json"
     requests = json.loads(path.read_text(encoding="utf-8"))["item"]
