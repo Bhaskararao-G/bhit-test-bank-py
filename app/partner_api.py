@@ -49,6 +49,8 @@ def edit_profile(body: ProfilePatch, partner: Owner, db: DB):
     service.editable(partner)
     if not body.model_fields_set:
         raise HTTPException(422, "Specify at least one field")
+    if partner.partner_type != "individual" and "business_name" in body.model_fields_set and not body.business_name:
+        raise HTTPException(422, "Business name is required for this partner type")
     for key, value in body.model_dump(mode="json", exclude_unset=True).items():
         setattr(partner, key, value)
     db.commit()

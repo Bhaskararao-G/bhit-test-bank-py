@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import EmailStr, Field, HttpUrl, StringConstraints, field_validator
+from pydantic import BeforeValidator, EmailStr, Field, HttpUrl, StringConstraints, field_validator, model_validator
 
 from app.catalog_schemas import Body, Id, Label
 from app.config import PartnerType
@@ -11,14 +11,27 @@ ShortText = Annotated[str, StringConstraints(min_length=1, max_length=100)]
 Reason = Annotated[str, StringConstraints(min_length=1, max_length=1000)]
 
 
+def clean_business_name(value):
+    return (value.strip() or None) if isinstance(value, str) else value
+
+
+BusinessName = Annotated[Label | None, BeforeValidator(clean_business_name)]
+
+
 class PartnerRegister(Register):
     email: EmailStr
     partner_type: PartnerType
-    business_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    business_name: BusinessName = Field(None, description="Required for all partner types except individual")
+
+    @model_validator(mode="after")
+    def check_business_name(self):
+        if self.partner_type != "individual" and not self.business_name:
+            raise ValueError("Business name is required for this partner type")
+        return self
 
 
 class ProfilePatch(Body):
-    business_name: Label | None = None
+    business_name: BusinessName = None
     display_name: Label | None = None
     description: str | None = Field(None, min_length=1, max_length=2000)
     website_url: Annotated[HttpUrl, Field(max_length=1024)] | None = None
@@ -31,7 +44,7 @@ class ProfilePatch(Body):
     pincode: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]{2,15}$")
     experience_years: int | None = Field(None, ge=0, le=100)
 
-    @field_validator("business_name", "country")
+    @field_validator("country")
     @classmethod
     def required_if_supplied(cls, value):
         if value is None:

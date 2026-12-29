@@ -75,12 +75,14 @@ Open [Swagger UI](http://127.0.0.1:8000/docs) or import [the Postman collection]
   "mobile": "9876543210",
   "email": "student@example.com",
   "preferred_language": "en",
-  "password": "ExamplePass@123",
-  "confirm_password": "ExamplePass@123"
+  "password": "Demo@123",
+  "confirm_password": "Demo@123"
 }
 ```
 
-Passwords must contain 12–128 characters. National numbers use PHONE_REGION (IN by default). International numbers can include a leading + and country code. Responses include success, message and data. Registration returns 201, duplicates 409, invalid input 422, failed authentication 401 and throttled requests 429.
+New student, partner and admin passwords must contain exactly 8 characters. Existing passwords still work at login. Only individual partners can omit business_name or clear it with null or blank text. Apply migration ea8f42074a91 before using this change.
+
+National numbers use PHONE_REGION (IN by default). International numbers can include a leading + and country code. Responses include success, message and data. Registration returns 201, duplicates 409, invalid input 422, failed authentication 401 and throttled requests 429.
 
 Access tokens expire after 30 minutes. Each refresh token expires after seven days or on use. Logout revokes that refresh token. An issued access token remains valid until expiry unless the account is disabled or loses the student role.
 

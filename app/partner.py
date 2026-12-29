@@ -16,7 +16,7 @@ class Partner(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True)
     partner_code: Mapped[str] = mapped_column(String(32), unique=True)
     partner_type: Mapped[str] = mapped_column(String(24), index=True)
-    business_name: Mapped[str] = mapped_column(String(160))
+    business_name: Mapped[str | None] = mapped_column(String(160))
     display_name: Mapped[str | None] = mapped_column(String(160))
     description: Mapped[str | None] = mapped_column(String(2000))
     website_url: Mapped[str | None] = mapped_column(String(1024))

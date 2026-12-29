@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from app.database import User
 
-password = "ExamplePass@123"
+password = "Demo@123"
 student = dict(name="Student", email="Student@example.com", mobile="9876543210",
                password=password, confirm_password=password)
 
@@ -16,6 +16,20 @@ def test_health(client):
     response = client.get("http://testserver/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize("value", ["1234567", "123456789", "        ", "old-password"])
+def test_password_length(client, value):
+    data = student | dict(password=value, confirm_password=value)
+    assert client.post("register", json=data).status_code == 422
+
+
+def test_existing_long_password_login(client):
+    from app.security import hasher
+    assert client.post("register", json=student).status_code == 201
+    client.conn.execute(User.__table__.update().where(User.mobile == "+919876543210")
+                        .values(password_hash=hasher.hash("old-password")))
+    assert login(client, pwd="old-password").status_code == 200
 
 
 def test_session(client):

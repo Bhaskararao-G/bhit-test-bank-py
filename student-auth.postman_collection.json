@@ -23,7 +23,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Student\",\n  \"mobile\": \"9876543210\",\n  \"email\": \"student@example.com\",\n  \"password\": \"ExamplePass@123\",\n  \"confirm_password\": \"ExamplePass@123\",\n  \"preferred_language\": \"en\"\n}"
+          "raw": "{\n  \"name\": \"Student\",\n  \"mobile\": \"9876543210\",\n  \"email\": \"student@example.com\",\n  \"password\": \"Demo@123\",\n  \"confirm_password\": \"Demo@123\",\n  \"preferred_language\": \"en\"\n}"
         }
       }
     },
@@ -40,7 +40,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"identifier\": \"9876543210\",\n  \"password\": \"ExamplePass@123\"\n}"
+          "raw": "{\n  \"identifier\": \"9876543210\",\n  \"password\": \"Demo@123\"\n}"
         }
       },
       "event": [

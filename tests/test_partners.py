@@ -19,7 +19,7 @@ from app.seed import seed
 API = "http://testserver/api/v1/"
 P = API + "partner/"
 A = API + "admin/"
-PW = "ExamplePass@123"
+PW = "Demo@123"
 SIGNUP = dict(name="Demo Partner", mobile="9876543210", email="partner@example.com",
               password=PW, confirm_password=PW, partner_type="individual", business_name="Demo Academy")
 PROFILE = dict(display_name="Demo", description="Exam prep", city="Hyderabad", state="Telangana",
@@ -94,7 +94,7 @@ def test_partner_sessions(partner):
 
 def test_signup_and_student_boundary(client):
     bad = SIGNUP | {"role": "admin"}
-    for change in [bad, {"email": None}, {"partner_type": "admin"}, {"business_name": " "}]:
+    for change in [bad, {"email": None}, {"partner_type": "admin"}, {"business_name": "x" * 161}]:
         assert client.post(P + "auth/register", json=SIGNUP | change).status_code == 422
     student = {k: v for k, v in SIGNUP.items() if k not in ("business_name", "partner_type")}
     response(client.post("register", json=student), 201)
@@ -103,6 +103,34 @@ def test_signup_and_student_boundary(client):
     assert client.get(P + "profile", headers=headers(student_session)).status_code == 403
     assert client.get(P + "dashboard").status_code == 401
     assert client.post(P + "auth/login", json=LOGIN).status_code == 401
+
+
+@pytest.mark.parametrize("fields", [{}, {"business_name": None}, {"business_name": "  "}])
+def test_individual_optional_name(client, fields):
+    data = {k: v for k, v in SIGNUP.items() if k != "business_name"} | fields
+    assert response(client.post(P + "auth/register", json=data), 201)["business_name"] is None
+    auth = headers(response(client.post(P + "auth/login", json=LOGIN)))
+    for value, expected in [(" Demo ", "Demo"), (" ", None)]:
+        result = client.patch(P + "profile", headers=auth, json={"business_name": value})
+        assert response(result)["business_name"] == expected
+
+
+@pytest.mark.parametrize("kind", ["publisher", "institute", "organization"])
+def test_business_name_required(client, kind):
+    data = SIGNUP | {"partner_type": kind}
+    missing = {k: v for k, v in data.items() if k != "business_name"}
+    assert client.post(P + "auth/register", json=missing).status_code == 422
+    for value in [None, " "]:
+        assert client.post(P + "auth/register", json=data | {"business_name": value}).status_code == 422
+    response(client.post(P + "auth/register", json=data), 201)
+    auth = headers(response(client.post(P + "auth/login", json=LOGIN)))
+    assert client.patch(P + "profile", headers=auth, json={"business_name": None}).status_code == 422
+
+
+@pytest.mark.parametrize("value", ["1234567", "123456789"])
+def test_partner_password_length(client, value):
+    data = SIGNUP | dict(password=value, confirm_password=value)
+    assert client.post(P + "auth/register", json=data).status_code == 422
 
 
 def image():

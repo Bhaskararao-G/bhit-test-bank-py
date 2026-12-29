@@ -29,8 +29,8 @@ class Register(RequestBody):
     name: str = Field(min_length=1, max_length=150)
     mobile: str
     email: EmailStr | None = None
-    password: SecretStr = Field(min_length=12, max_length=128)
-    confirm_password: SecretStr
+    password: SecretStr = Field(min_length=8, max_length=8)
+    confirm_password: SecretStr = Field(min_length=8, max_length=8)
     preferred_language: str = Field(default="en", pattern=r"^[a-z]{2,3}(-[A-Z]{2})?$")
 
     @field_validator("name", "mobile", mode="before")

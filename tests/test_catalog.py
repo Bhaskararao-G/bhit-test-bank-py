@@ -10,7 +10,7 @@ from app.seed import seed
 
 API = "http://testserver/api/v1/"
 ADMIN = API + "admin/"
-PASSWORD = "ExamplePass@123"
+PASSWORD = "Demo@123"
 LOGIN = {"identifier": "admin@example.com", "password": PASSWORD}
 
 
