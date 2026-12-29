@@ -75,7 +75,8 @@ def fields(version, language_ids):
 def describe(series, version, language_ids):
     thumbnail = f"/api/v1/partner/test-series/{series.id}?thumbnail=true" if version.thumbnail_key else None
     return dict(id=series.id, series_code=series.series_code, partner_id=series.partner_id,
-                version=version.version, status=version.status, thumbnail_url=thumbnail,
+                version=version.version, status=version.status, submitted_at=version.submitted_at,
+                thumbnail_url=thumbnail,
                 total_tests=version.total_tests, total_questions=version.total_questions,
                 created_at=series.created_at, updated_at=series.updated_at,
                 **fields(version, language_ids))

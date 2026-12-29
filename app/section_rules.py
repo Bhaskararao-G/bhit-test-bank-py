@@ -25,9 +25,9 @@ def validate_allocation(test, rows):
         raise HTTPException(422, "Section penalties require negative marking on the test")
 
 
-def validate_subjects(db, partner, stage_id, subject_ids):
+def allowed_subjects(db, partner, stage_id, subject_ids):
     if not subject_ids:
-        return
+        return set()
     allowed = (select(Subject.id).join(PartnerSubject, PartnerSubject.subject_id == Subject.id)
                .join(ExamSubject, ExamSubject.subject_id == Subject.id)
                .join(Stage, Stage.id == ExamSubject.stage_id)
@@ -37,7 +37,11 @@ def validate_subjects(db, partner, stage_id, subject_ids):
                       Subject.id.in_(subject_ids),
                       *(model.live.is_(True) for model in (Subject, ExamSubject, Stage, Exam, Category)),
                       *(model.is_active.is_(True) for model in (Subject, ExamSubject, Stage, Exam, Category))))
-    if set(db.scalars(allowed)) != subject_ids:
+    return set(db.scalars(allowed))
+
+
+def validate_subjects(db, partner, stage_id, subject_ids):
+    if allowed_subjects(db, partner, stage_id, subject_ids) != subject_ids:
         raise HTTPException(422, "Choose active subjects in your expertise mapped to the exam stage")
 
 

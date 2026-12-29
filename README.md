@@ -2,6 +2,10 @@
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
+## Partner test series submission
+
+Run `alembic upgrade head` through revision `febb82692b32`. See the [submission guide](docs/SERIES_SUBMISSION.md) and [Postman collection](series-submission.postman_collection.json) for validation, private preview, submission, history and resubmission.
+
 ## Assign questions to tests
 
 Apply `alembic upgrade head` through revision `1688a02d8768`. See the [assignment guide](docs/TEST_QUESTIONS.md) and [Postman collection](test-questions.postman_collection.json) for manual selection, automatic proposals, revision pinning, marks and order.

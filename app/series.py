@@ -30,6 +30,7 @@ class SeriesVersion(Base):
     series_id: Mapped[int] = mapped_column(ForeignKey("test_series.id"))
     version: Mapped[int]
     status: Mapped[str] = mapped_column(String(24), default="draft")
+    submitted_at: Mapped[datetime | None]
     title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str | None] = mapped_column(Text)
     exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id"))
@@ -48,3 +49,17 @@ class SeriesLanguage(Base):
     __tablename__ = "test_series_languages"
     version_id: Mapped[int] = mapped_column(ForeignKey("test_series_versions.id"), primary_key=True)
     language_id: Mapped[int] = mapped_column(ForeignKey("languages.id"), primary_key=True)
+
+
+class SeriesReview(Base):
+    """Append-only status changes. Only partner-visible feedback belongs in reason."""
+    __tablename__ = "test_series_reviews"
+
+    id: Mapped[int] = mapped_column(ID, primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("test_series_versions.id"), index=True)
+    action: Mapped[str] = mapped_column(String(24))
+    old_status: Mapped[str] = mapped_column(String(24))
+    new_status: Mapped[str] = mapped_column(String(24))
+    action_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    reason: Mapped[str | None] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
