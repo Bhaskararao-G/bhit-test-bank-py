@@ -32,6 +32,8 @@ Apply `alembic upgrade head` through revision `26d58d0e5b90`. See the [eight API
 
 ## Partner onboarding
 
+Individual partners can skip the profile form. Registration returns `profile_completed: true`, and with default document settings, login shows 75% completion and `next_step: "select_expertise"`. Valid expertise brings completion to 100%. Submission and admin approval are still required. For approved individuals without a display name, the public directory shows their registered name. Institutes, publishers and organizations must complete their business profile and address.
+
 Install the updated requirements and run `alembic upgrade head` in the virtual environment before serving the new routes. Migration `f3125b117dd8` adds seven tables. Review the API in `/docs`. Paths below start at `/api/v1`.
 
 | Caller | Workflow |

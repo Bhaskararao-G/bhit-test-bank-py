@@ -20,7 +20,8 @@ LINKS = {
     "subjects": ("subject_ids", PartnerSubject, PartnerSubject.subject_id, Subject),
     "languages": ("language_ids", PartnerLanguage, PartnerLanguage.language_id, Language),
 }
-REQUIRED = ("display_name", "description", "address_line1", "city", "state", "country", "pincode")
+BUSINESS_PROFILE_FIELDS = ("business_name", "display_name", "description", "address_line1",
+                           "city", "state", "country", "pincode")
 TRANSITIONS = {
     "submit": ("draft", "pending_review"),
     "resubmit": ("rejected", "pending_review"),
@@ -29,6 +30,12 @@ TRANSITIONS = {
     "suspend": ("approved", "suspended"),
     "reactivate": ("suspended", "approved"),
 }
+
+
+def missing_profile_fields(partner):
+    if partner.partner_type == "individual":
+        return []
+    return [name for name in BUSINESS_PROFILE_FIELDS if not getattr(partner, name)]
 
 
 def register(db, body):
@@ -50,7 +57,7 @@ def register(db, body):
     return {**Profile.model_validate(user).model_dump(exclude={"id"}), "user_id": user.id,
             "partner_id": partner.id, "partner_code": partner.partner_code,
             "business_name": partner.business_name, "partner_type": partner.partner_type,
-            "status": partner.status, "profile_completed": False}
+            "status": partner.status, "profile_completed": not missing_profile_fields(partner)}
 
 
 def get_partner(db, *, lock=False, public=False, **filters):
@@ -134,8 +141,11 @@ def summary(partner):
                 status=partner.status, submitted_at=partner.submitted_at, approved_at=partner.approved_at)
 
 
-def public_profile(partner, logo):
-    return dict(id=partner.id, display_name=partner.display_name, partner_type=partner.partner_type,
+def public_profile(partner, logo, registered_name):
+    name = partner.display_name
+    if partner.partner_type == "individual" and not name:
+        name = registered_name
+    return dict(id=partner.id, display_name=name, partner_type=partner.partner_type,
                 description=partner.description, website_url=partner.website_url,
                 logo_url=f"/api/v1/partners/{partner.id}/logo" if logo else None)
 
@@ -143,7 +153,7 @@ def public_profile(partner, logo):
 def profile(db, partner, public=False):
     logo = db.scalar(select(Document.id).filter_by(partner_id=partner.id, document_type="logo"))
     if public:
-        return public_profile(partner, logo)
+        return public_profile(partner, logo, db.get(User, partner.user_id).name)
     return {**summary(partner), **{k: getattr(partner, k) for k in ProfilePatch.model_fields},
             "user_id": partner.user_id, "rejection_reason": partner.rejection_reason,
             "logo_url": "/api/v1/partner/profile/logo" if logo else None,
@@ -151,7 +161,7 @@ def profile(db, partner, public=False):
 
 
 def onboarding(db, partner):
-    missing = [name for name in REQUIRED if not getattr(partner, name)]
+    missing = missing_profile_fields(partner)
     ids = {field: db.scalars(select(column).where(link.partner_id == partner.id)).all()
            for field, link, column, _ in LINKS.values()}
     invalid = invalid_expertise(db, ids)

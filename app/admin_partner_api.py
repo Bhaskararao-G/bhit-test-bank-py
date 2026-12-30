@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 
 from app import partner_service as service, storage_service as files
 from app.catalog_api import Admin, DB, require_admin
@@ -24,18 +24,21 @@ def listing(db, page, page_size, q, partner_type, status=None, public_only=False
     if partner_type:
         stmt = stmt.where(Partner.partner_type == partner_type)
     if q:
-        fields = [Partner.display_name] if public_only else [
+        public_name = case(
+            (Partner.partner_type == "individual", func.coalesce(Partner.display_name, User.name)),
+            else_=Partner.display_name)
+        fields = [public_name] if public_only else [
             Partner.display_name, Partner.business_name, Partner.partner_code, User.name, User.email, User.mobile]
         stmt = stmt.where(or_(*(c.icontains(q, autoescape=True) for c in fields)))
     count = db.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = db.scalars(stmt.order_by(Partner.id.desc()).offset((page - 1) * page_size).limit(page_size))
+    stmt = stmt.order_by(Partner.id.desc()).offset((page - 1) * page_size).limit(page_size)
     if public_only:
-        partners = rows.all()
+        partners = db.execute(stmt.add_columns(User.name)).all()
         logos = set(db.scalars(select(Document.partner_id).where(
-            Document.partner_id.in_([p.id for p in partners]), Document.document_type == "logo")))
-        items = [service.public_profile(p, p.id in logos) for p in partners]
+            Document.partner_id.in_([p.id for p, _ in partners]), Document.document_type == "logo")))
+        items = [service.public_profile(p, p.id in logos, name) for p, name in partners]
     else:
-        items = [service.summary(p) for p in rows]
+        items = [service.summary(p) for p in db.scalars(stmt)]
     return success("Partners", dict(items=items, total=count, page=page, page_size=page_size))
 
 

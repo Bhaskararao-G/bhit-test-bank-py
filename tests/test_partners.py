@@ -64,7 +64,8 @@ def partner(client, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "partner_file_dir", str(tmp_path))
     monkeypatch.setattr(settings, "partner_required_documents", {
         "individual": ["identity_proof"], "institute": ["identity_proof", "business_registration"]})
-    data = response(client.post(P + "auth/register", json=SIGNUP), 201)
+    signup = {key: value for key, value in SIGNUP.items() if key != "business_name"}
+    data = response(client.post(P + "auth/register", json=signup), 201)
     assert data["status"] == "draft" and data["role"] == "partner"
     client.partner_id = data["partner_id"]
     client.session = response(client.post(P + "auth/login", json=LOGIN))
@@ -74,9 +75,10 @@ def partner(client, tmp_path, monkeypatch):
 
 def test_partner_sessions(partner):
     c = partner
-    assert c.session["partner"]["next_step"] == "complete_profile"
+    assert c.session["partner"]["next_step"] == "select_expertise"
     assert response(c.get("me"))["role"] == "partner"
-    assert response(c.get(P + "onboarding-status"))["completion_percentage"] == 25
+    # This fixture explicitly requires identity proof.
+    assert response(c.get(P + "onboarding-status"))["completion_percentage"] == 50
     assert c.post("login", json=LOGIN).status_code == 401
     assert c.post(A + "auth/login", json=LOGIN).status_code == 401
     assert c.get(A + "partners").status_code == 403
@@ -108,8 +110,13 @@ def test_signup_and_student_boundary(client):
 @pytest.mark.parametrize("fields", [{}, {"business_name": None}, {"business_name": "  "}])
 def test_individual_optional_name(client, fields):
     data = {k: v for k, v in SIGNUP.items() if k != "business_name"} | fields
-    assert response(client.post(P + "auth/register", json=data), 201)["business_name"] is None
-    auth = headers(response(client.post(P + "auth/login", json=LOGIN)))
+    registered = response(client.post(P + "auth/register", json=data), 201)
+    assert registered["business_name"] is None and registered["profile_completed"]
+    session = response(client.post(P + "auth/login", json=LOGIN))
+    assert session["partner"]["completion_percentage"] == 75
+    assert session["partner"]["next_step"] == "select_expertise"
+    auth = headers(session)
+    assert client.post(P + "submit-for-approval", headers=auth).status_code == 422
     for value, expected in [(" Demo ", "Demo"), (" ", None)]:
         result = client.patch(P + "profile", headers=auth, json={"business_name": value})
         assert response(result)["business_name"] == expected
@@ -122,8 +129,13 @@ def test_business_name_required(client, kind):
     assert client.post(P + "auth/register", json=missing).status_code == 422
     for value in [None, " "]:
         assert client.post(P + "auth/register", json=data | {"business_name": value}).status_code == 422
-    response(client.post(P + "auth/register", json=data), 201)
+    assert not response(client.post(P + "auth/register", json=data), 201)["profile_completed"]
     auth = headers(response(client.post(P + "auth/login", json=LOGIN)))
+    state = response(client.get(P + "onboarding-status", headers=auth))
+    assert not state["profile_completed"] and state["next_step"] == "complete_profile"
+    assert {"display_name", "description", "address_line1", "city", "state", "pincode"} <= set(state["missing_fields"])
+    response(client.patch(P + "profile", headers=auth, json=PROFILE))
+    assert response(client.get(P + "onboarding-status", headers=auth))["profile_completed"]
     assert client.patch(P + "profile", headers=auth, json={"business_name": None}).status_code == 422
 
 
@@ -171,7 +183,7 @@ def test_file_privacy(partner, monkeypatch):
 
 
 @pytest.fixture
-def completed_profile(partner):
+def selected_expertise(partner):
     c = partner
     with Session(c.conn, join_transaction_mode="create_savepoint") as db:
         seed(db)
@@ -185,7 +197,6 @@ def completed_profile(partner):
     c.admin = headers(response(c.post(A + "auth/login", json=LOGIN | {"identifier": "admin@example.com"})))
     c.admin_url = A + f"partners/{c.partner_id}"
     c.public_url = API + f"partners/{c.partner_id}"
-    response(c.patch(P + "profile", json=PROFILE))
     assert response(c.get(P + "dashboard"))["next_step"] == "select_expertise"
     selections = dict(exam_category_ids=[key(Category, "BANKING")], exam_ids=[key(Exam, "IBPS_PO")],
                       subject_ids=[key(Subject, "QUANT")], language_ids=[key(Language, "en")])
@@ -198,8 +209,8 @@ def completed_profile(partner):
     return c
 
 
-def test_optional_uploads(completed_profile, monkeypatch):
-    c = completed_profile
+def test_individual_skips_profile_and_uploads(selected_expertise, monkeypatch):
+    c = selected_expertise
     defaults = Settings.model_fields["partner_required_documents"].get_default()
     assert defaults == {"individual": [], "institute": [], "publisher": [], "organization": []}
     monkeypatch.setattr(settings, "partner_required_documents", defaults)
@@ -208,15 +219,23 @@ def test_optional_uploads(completed_profile, monkeypatch):
     assert state["can_submit"] and state["next_step"] == "submit_for_approval"
     assert state["required_documents"] == state["missing_fields"] == []
     assert state["completion_percentage"] == 100
+    assert state["profile_completed"] and state["steps"]["profile"]
     response(c.post(P + "submit-for-approval"))
     assert response(c.get(c.admin_url + "/documents", headers=c.admin)) == []
+    response(c.patch(c.admin_url + "/reject", headers=c.admin, json={"reason": "Check expertise"}))
+    assert response(c.get(P + "approval-status"))["next_step"] == "resubmit"
+    response(c.post(P + "resubmit"))
     response(c.patch(c.admin_url + "/approve", headers=c.admin))
-    assert response(c.get(c.public_url))["logo_url"] is None
+    public = response(c.get(c.public_url))
+    assert public["logo_url"] is None and public["display_name"] == SIGNUP["name"]
+    results = response(c.get(API + "partners", params={"q": SIGNUP["name"]}))
+    assert any(p["id"] == c.partner_id and p["display_name"] == SIGNUP["name"] for p in results["items"])
 
 
 @pytest.fixture
-def application(completed_profile):
-    c = completed_profile
+def application(selected_expertise):
+    c = selected_expertise
+    response(c.patch(P + "profile", json=PROFILE))
     assert c.post(P + "submit-for-approval").status_code == 422
     response(c.post(P + "profile/logo", files={"file": image()}), 201)
     c.doc_id = upload(c)
@@ -251,6 +270,8 @@ def test_review_lifecycle(application):
     assert review("approve").status_code == 409
     public = response(c.get(c.public_url))
     assert public["display_name"] == "Demo" and "email" not in public and "user" not in public
+    matches = response(c.get(API + "partners", params={"q": SIGNUP["name"]}))
+    assert all(p["id"] != c.partner_id for p in matches["items"])
     assert "address_line1" not in public and "rejection_reason" not in public
     assert c.get(c.public_url + "/logo").headers["content-type"] == "image/png"
     assert response(c.get(P + "dashboard"))["can_create_content"]
