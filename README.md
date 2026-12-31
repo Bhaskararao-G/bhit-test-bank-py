@@ -2,6 +2,10 @@
 
 FastAPI, SQLAlchemy and MySQL 8. Run commands from the repository root in PowerShell.
 
+## Student portal and publishing
+
+Run `python -m alembic upgrade head` through revision `129165ddf4c0` before deploying the portal. The [student guide](docs/STUDENT_PORTAL.md) describes free series publication, enrollment, timed attempts, and result release.
+
 ## Admin test series review
 
 See the [admin review guide](docs/ADMIN_SERIES.md) and [Postman collection](admin-series.postman_collection.json) to review, approve or reject partner submissions.

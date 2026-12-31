@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as HTTPError
 
 from app import (admin_partner_api, admin_series_api, assessment_api, assignment_api, partner_api, partner_service,
-                 question_api, section_api, series_api, submission_api)
+                 question_api, section_api, series_api, student_api, submission_api)
 from app.catalog_api import admin_router, public_router
 from app.config import settings
 from app.database import User, get_db, utcnow
@@ -175,3 +175,5 @@ app.include_router(assignment_api.router)
 app.include_router(admin_partner_api.router)
 app.include_router(admin_series_api.router)
 app.include_router(admin_partner_api.public)
+app.include_router(student_api.public)
+app.include_router(student_api.router)
