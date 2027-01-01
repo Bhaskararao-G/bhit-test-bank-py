@@ -20,8 +20,8 @@ def active(model):
     return and_(model.live.is_(True), model.is_active.is_(True))
 
 
-def validate_links(db, owner, body):
-    syllabus = (select(ExamTopic.id).select_from(ExamTopic)
+def syllabus_topics(owner, body):
+    syllabus = (select(Topic).select_from(ExamTopic)
                 .join(ExamSubject, ExamSubject.id == ExamTopic.exam_subject_id)
                 .join(Topic, Topic.id == ExamTopic.topic_id)
                 .join(Subject, Subject.id == ExamSubject.subject_id)
@@ -33,10 +33,14 @@ def validate_links(db, owner, body):
                 .join(PartnerSubject, PartnerSubject.subject_id == Subject.id)
                 .where(PartnerCategory.partner_id == owner.id, PartnerExam.partner_id == owner.id,
                        PartnerSubject.partner_id == owner.id, Subject.id == body.subject_id,
-                       Topic.subject_id == Subject.id, Topic.id == body.topic_id,
+                       Topic.subject_id == Subject.id,
                        Stage.id == body.stage_id, Exam.id == body.exam_id,
                        *(active(m) for m in (Category, Exam, Stage, Subject, Topic, ExamSubject, ExamTopic))))
-    if not db.scalar(syllabus):
+    return syllabus
+
+
+def validate_links(db, owner, body):
+    if not db.scalar(syllabus_topics(owner, body).where(Topic.id == body.topic_id)):
         raise HTTPException(422, "Choose an active syllabus within your approved expertise")
     if not db.scalar(select(Difficulty.id).where(Difficulty.id == body.difficulty_level_id, active(Difficulty))):
         raise HTTPException(422, "Invalid or inactive difficulty level")

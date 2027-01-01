@@ -65,3 +65,36 @@ class QuestionImage(Base):
     content_type: Mapped[str] = mapped_column(String(32))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     document_type = "question_image"
+
+
+class QuestionImport(Base):
+    __tablename__ = "question_imports"
+    # An expired preview's ID must never confirm a newer upload.
+    __table_args__ = (Index("ix_question_import_expiry", "partner_id", "expires_at"),
+                      {"sqlite_autoincrement": True})
+
+    id: Mapped[int] = mapped_column(ID, primary_key=True)
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partner_profiles.id"))
+    filename: Mapped[str] = mapped_column(String(255))
+    context: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16), default="validated")
+    total_rows: Mapped[int]
+    valid_rows: Mapped[int]
+    invalid_rows: Mapped[int]
+    duplicate_rows: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    expires_at: Mapped[datetime]
+    confirmed_at: Mapped[datetime | None]
+
+
+class QuestionImportRow(Base):
+    __tablename__ = "question_import_rows"
+    __table_args__ = (UniqueConstraint("import_id", "row_number"),)
+
+    id: Mapped[int] = mapped_column(ID, primary_key=True)
+    import_id: Mapped[int] = mapped_column(ForeignKey("question_imports.id", ondelete="CASCADE"))
+    row_number: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16))
+    errors: Mapped[list] = mapped_column(JSON)
+    content: Mapped[dict | None] = mapped_column(JSON)
+    question_id: Mapped[int | None] = mapped_column(ForeignKey("questions.id"))

@@ -12,6 +12,32 @@ Use an approved partner's bearer access token. All paths are relative to `/api/v
 | PATCH | `/questions/{id}/deactivate` | 200 with the inactive question |
 | PATCH | `/questions/{id}/activate` | 200 after checking the current syllabus and expertise |
 | POST | `/question-images` | 201 with image_id and content_type |
+| GET | `/questions/import/template` | Excel workbook for one approved syllabus |
+| POST | `/questions/import/validate` | Preview valid, invalid and duplicate rows |
+| POST | `/questions/import/confirm` | Save valid questions as active version 1 |
+
+## Import an Excel workbook
+
+1. Request `/questions/import/template?exam_id=1&stage_id=1&subject_id=1&language_ids=1&language_ids=2`. Repeat `language_ids` for each approved language. Read the response as a blob and save it as `questions.xlsx`.
+2. Fill rows 2–501 on **Questions**. Keep the template headers and hidden context intact. Choose Topic and Difficulty from the dropdowns, select `SINGLE_MCQ` and provide the correct letter. Fill 2–5 consecutive options starting with A in every selected language. Explanations are optional. English uses `Question` and `Option_A`, while Telugu uses `Question_TE` and `Option_A_TE`. Only Questions is imported. The sample sheet is for reference.
+3. Send the completed .xlsx as multipart field `file` to `/questions/import/validate`. The file limit is 5 MiB. Use text and numbers, with no images, macros or formulas. A successful response includes these fields inside `data`.
+
+```json
+{
+  "import_id": 101, "total_rows": 2, "valid_rows": 1, "invalid_rows": 1,
+  "duplicate_rows": 0, "can_import": true,
+  "errors": [{"row_number": 3, "column": "Correct Answer", "message": "Correct answer must match an available option"}],
+  "rows": [
+    {"row_number": 2, "question_text": "2 + 3?", "topic": "Percentages", "difficulty": "Easy", "correct_option": "B", "status": "valid", "errors": []},
+    {"row_number": 3, "question_text": "3 + 4?", "topic": "Percentages", "difficulty": "Easy", "correct_option": "E", "status": "invalid", "errors": [{"row_number": 3, "column": "Correct Answer", "message": "Correct answer must match an available option"}]}
+  ]
+}
+```
+
+4. Review the preview. The bank remains unchanged until confirmation. Correct and revalidate the file or send `{"import_id":101,"skip_invalid":true}` to `/questions/import/confirm` within 24 hours. The default `false` requires every row to be valid. With `true`, both invalid rows and duplicates are skipped. At least one valid row is required.
+5. Refresh the question list on success. The example returns `{"import_id":101,"total_rows":2,"imported":1,"skipped":1}` in `data`. A repeated confirmation returns 409. Revalidate if the bank or syllabus has changed. Expired previews return 410 until removed on that partner's next validation. Unknown or other partners' previews return 404.
+
+The API stores parsed valid content temporarily and clears it on confirmation. It does not retain the uploaded workbook. Imports create new questions only and do not attach them to tests.
 
 ## Create a question
 

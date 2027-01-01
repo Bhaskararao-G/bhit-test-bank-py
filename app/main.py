@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as HTTPError
 
 from app import (admin_partner_api, admin_series_api, assessment_api, assignment_api, partner_api, partner_service,
-                 question_api, section_api, series_api, student_api, submission_api)
+                 question_api, question_import_api, section_api, series_api, student_api, submission_api)
 from app.catalog_api import admin_router, public_router
 from app.config import settings
 from app.database import User, get_db, utcnow
@@ -33,7 +33,8 @@ limits["/api/v1/admin/auth/login"] = RateLimitItemPerMinute(10)
 limits["/api/v1/partner/auth/login"] = RateLimitItemPerMinute(10)
 limits["/api/v1/partner/auth/register"] = RateLimitItemPerMinute(5)
 THUMBNAIL = series_api.PREFIX + "/{series_id}/thumbnail"
-UPLOADS = {"/api/v1/partner/documents", "/api/v1/partner/profile/logo", "/api/v1/partner/question-images",
+UPLOADS = {"/api/v1/partner/questions/import/validate",
+           "/api/v1/partner/documents", "/api/v1/partner/profile/logo", "/api/v1/partner/question-images",
            THUMBNAIL}
 limits.update({path: RateLimitItemPerMinute(15) for path in UPLOADS})
 DB = Annotated[Session, Depends(get_db)]
@@ -166,6 +167,7 @@ app.include_router(router)
 app.include_router(admin_router)
 app.include_router(public_router)
 app.include_router(partner_api.router)
+app.include_router(question_import_api.router)
 app.include_router(question_api.router)
 app.include_router(series_api.router)
 app.include_router(submission_api.router)
